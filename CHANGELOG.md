@@ -884,3 +884,12 @@
   Übergabe des Tavascan kein Leon mehr bei Kilometerstand und Fahrzeugbuch, die Kachel „Tanken“ entfällt.
 - Keine Datenbankänderung. Tests: `tests/v65.test.mjs`, `scripts/v65-check.mjs`.
 
+## v0.65.1 – THG-Prämie ab dem ersten möglichen Quotenjahr
+- Die THG-Prämie in der Amortisationsprognose beginnt im Monat der Übergabe – liegt die Übergabe nach dem 15.11., erst im
+  Januar des Folgejahres. Für das laufende Jahr ist dann kein Antrag mehr möglich (Frist beim Umweltbundesamt).
+- Test in `tests/v65.test.mjs`.
+
+## v0.65.2 – Zählertausch am selben Tag
+- Erfassen: Der alte Zähler wird auch ausgeblendet, wenn sein Endstand und der Anfangsstand des neuen Zählers auf denselben
+  Tag fallen (üblich beim Zählertausch). Bisher blieb er in der Auswahl.
+

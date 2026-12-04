@@ -28,3 +28,17 @@ test('Ladebuch: geleerte Notiz wird als null gespeichert, unberührte Einträge 
   assert.equal(toDb.charge({ id: 'a', d: '2026-12-04', k: 10, e: 0, o: 'zu Hause', n: '', nClr: true }).note, null);
   assert.ok(!('note' in toDb.charge({ id: 'a', d: '2026-12-04', k: 10, e: 0, o: 'zu Hause', n: '' })));
 });
+
+test('v0.65.1: THG-Prämie in der Amortisation erst ab Januar, wenn die Übergabe nach dem 15.11. liegt', () => {
+  const mk = start => createCalc(stateFromDb({ ...db, tariffs: [{ id: 't', grp: 'as', name: 'x', valid_from: '2025-01-01', ap_ct: 33, gp_eur_year: 100 }], investments: [{ id: 'i', day: '2026-01-01', name: 'x', cost: 1000 }],
+    settings: { data: { amort: { years: 5 }, cars: { ice: {}, ev: { start, thg: 240 } } } } })).amortTimeline();
+  const late = mk('2026-12-04'), early = mk('2026-06-10');
+  assert.equal(late.thgK, '2027-01'); assert.equal(late.thgYear, 240);
+  assert.equal(early.thgK, '2026-06');
+});
+
+test('v0.65.2: Zählertausch am selben Tag (Endstand alt = Anfangsstand neu) blendet den alten Zähler aus', () => {
+  const d2 = { ...db, meter_readings: [{ meter_id: 'as_alt', day: '2025-01-17', value: 100 }, { meter_id: 'as_alt', day: '2025-09-25', value: 300 },
+    { meter_id: 'as_neu', day: '2025-09-25', value: 0 }, { meter_id: 'as_neu', day: '2026-12-02', value: 1960 }, { meter_id: 'wp', day: '2025-01-17', value: 1 }, { meter_id: 'wp', day: '2026-12-02', value: 2 }] };
+  assert.deepEqual(createCalc(stateFromDb(d2)).activeMeters().map(m => m.id), ['as_neu', 'wp', 'as_feed']);
+});
