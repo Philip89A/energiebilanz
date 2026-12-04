@@ -202,6 +202,7 @@ Stack wie beim Miles-&-More-Tracker: **Supabase** (Postgres + Auth per **E-Mail 
    - ✅ v0.65: Tank-, Lade- und Fahrzeugbuch je Zeile bearbeitbar (✎ → Bearbeitungszeile, `saveLogEdit` mit Kilometer-Plausibilität gegen `odoPoints`; Ladebuch-Notiz leerbar über `nClr`). Erfassen: `C.activeMeters()` blendet abgelöste Zähler aus (anderer Zähler derselben Gruppe beginnt nach deren letztem Stand), `C.activeCars(today)` den Leon ab `cars.ev.start`; Kachel „Tanken“ entfällt dann. Prüfung: `v65-check`.
    - ✅ v0.65.1: THG-Prognose in der Amortisation startet ab Januar des Folgejahres, wenn die Übergabe nach dem 15.11. liegt (UBA-Frist, `thgFirstK`).
    - ✅ v0.65.2: `activeMeters` – Tauschtag zählt (neuer Zähler beginnt am oder nach dem letzten Stand des alten und hat danach weitere Stände).
+   - ✅ v0.65.3: `thgInAmort()`/`thgCar()` – THG-Prämie zählt genau einmal: bei `amort.thg` an nur in der Amortisation, sonst im Auto-Vergleich (`carCalc`, Mobilitätskosten).
 
 ## Mapping seed_state.json → Tabellen
 - `anker` {start, n, c:{ev, imp, n2h, s2h, s2b, bch, bdis, b2h, use, gen, feed, pv1..pv4}} → `anker_daily`

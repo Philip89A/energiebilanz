@@ -893,3 +893,8 @@
 - Erfassen: Der alte Zähler wird auch ausgeblendet, wenn sein Endstand und der Anfangsstand des neuen Zählers auf denselben
   Tag fallen (üblich beim Zählertausch). Bisher blieb er in der Auswahl.
 
+## v0.65.3 – THG-Prämie zählt nur einmal
+- Ist die THG-Prämie in der Amortisation eingeschaltet (Gesamtentscheidung E-Auto + Speicher + Wallbox), zählt sie im
+  Auto-Vergleich Tavascan gegen Leon und in den Mobilitätskosten nicht mehr. Ausgeschaltet zählt sie wie bisher im
+  Auto-Vergleich. Hinweise auf beiden Seiten.
+

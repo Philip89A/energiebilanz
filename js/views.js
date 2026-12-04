@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.2';
-import { parseNum } from './queue.js?v=0.65.2';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.2';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.2';
-import { parseHpCsv, hpSum } from './hp.js?v=0.65.2';
-import { explainAll } from './explain.js?v=0.65.2';
-import { fetchGridCo2 } from './gridco2.js?v=0.65.2';
-import { fetchGridPrice } from './gridprice.js?v=0.65.2';
-import { DYN_DEFAULTS } from './dyn.js?v=0.65.2';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.3';
+import { parseNum } from './queue.js?v=0.65.3';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.3';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.3';
+import { parseHpCsv, hpSum } from './hp.js?v=0.65.3';
+import { explainAll } from './explain.js?v=0.65.3';
+import { fetchGridCo2 } from './gridco2.js?v=0.65.3';
+import { fetchGridPrice } from './gridprice.js?v=0.65.3';
+import { DYN_DEFAULTS } from './dyn.js?v=0.65.3';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1409,7 +1409,7 @@ function renderAmort(first){
     kpi(eur(base+wb12+ref12),"Ersparnis letzte 12 Monate", (tl.wbFrom ? `PV ${eur(base)} zum Arbeitspreis, Wallbox ${eur(wb12)} gegenüber öffentlichem Laden` : "Nur Arbeitspreis")+(ref12?`, Erstattungen ${eur(ref12)}`:"")) +
     kpi(tl.be?monthLabel(tl.be):"–","Break-even", tl.be?`${nf(beYears,1)} Jahre nach der ersten Investition`:"Nicht innerhalb der Betrachtungsdauer") +
     kpi(eur(realized+wbAll+refAll),"Bereits erwirtschaftet",`Seit ${dde(A.dates[0])}${inv?`, ${pct((realized+wbAll+refAll)/inv)} der Investition`:""}${tl.wbFrom?`, davon Wallbox ${eur(wbAll)}`:""}${refAll?`, davon Erstattungen ${eur(refAll)}`:""}`);
-  const fc=[tl.s14K?`§14a-Gutschrift ${eur(tl.s14Year)} pro Jahr ab ${monthLabel(tl.s14K)} (Wert der Ausbau-Seite)`:"", tl.thgK?`THG-Prämie ${eur(tl.thgYear)} pro Jahr ab ${monthLabel(tl.thgK)} – nicht durch die Investition verursacht, sie gibt es für jedes E-Auto`:""].filter(Boolean);
+  const fc=[tl.s14K?`§14a-Gutschrift ${eur(tl.s14Year)} pro Jahr ab ${monthLabel(tl.s14K)} (Wert der Ausbau-Seite)`:"", tl.thgK?`THG-Prämie ${eur(tl.thgYear)} pro Jahr ab ${monthLabel(tl.thgK)} – als Teil der Gesamtentscheidung E-Auto + Speicher + Wallbox; im Auto-Vergleich zählt sie deshalb nicht`:""].filter(Boolean);
   const nx=tl.nextAp, nxNote=nx?flag(`Prognose ab ${monthLabel(nx.from.slice(0,7))} mit ${nf(nx.ap,2)} ct/kWh statt heute ${nf(tl.apNow*100,2)} ct/kWh (${nx.src==="tariff"?`eingetragener Tarif „${esc(nx.name||"")}“`:"Annahme unter „Annahmen“"}); die Strompreissteigerung läuft ab dann von diesem Preis weiter. Gilt für PV-Ersparnis und Wallbox.`):"";
   $("am-wb-note").innerHTML = nxNote + (fc.length ? flag(`Prognose enthält ${fc.join("; ")}. Abschaltbar unter „Annahmen“. Gebuchte Gutschriften (Kategorie „Erstattung/Gutschrift“, Name mit „14a“ bzw. „THG“) ersetzen die Prognose für die folgenden 12 Monate.`, true) : "") + (tl.wbFrom ? flag(`Wallbox ab ${dde(tl.wbFrom)}: gemessen aus den eigenen Ladevorgängen „zu Hause“ gegenüber ${esc(tl.pub.name)} (kWh × Preis − Arbeitspreis, dazu die Grundgebühr je Monat ab Übergabe), Prognose ${eur(tl.wbYear)} pro Jahr aus dem Auto-Vergleich, effektiv ${nf(tl.pubEff,2)} €/kWh öffentlich inkl. Grundgebühr. Solarstrom im Auto steckt bereits in der PV-Ersparnis; Fremdladungen zählen mit ihrer Marge (Erstattung − kWh × Arbeitspreis).`, true) : "");
   renderPub(tl); renderPayoff(tl);
@@ -1432,7 +1432,7 @@ function renderAmort(first){
     const lp=document.createElement("label"); lp.className="f"; lp.textContent="Neuer Arbeitspreis ct/kWh (brutto)"; const pn=document.createElement("input"); pn.type="number"; pn.step="0.01"; pn.id="am-apnext"; pn.placeholder="leer = wie heute"; pn.value=am.apNext??"";
     pn.addEventListener("change",()=>{ const v=parseNum(pn.value); am.apNext=v>0?v:null; persist(); rerender(); }); lp.appendChild(pn); h.appendChild(lp);
     // v0.18: Prognose von Gutschriften an/aus
-    [["s14aFc","§14a-Gutschrift in der Prognose (Wert der Ausbau-Seite)"],["thg","THG-Prämie in der Prognose (nicht durch die Investition verursacht)"]].forEach(([k,t])=>{
+    [["s14aFc","§14a-Gutschrift in der Prognose (Wert der Ausbau-Seite)"],["thg","THG-Prämie in der Prognose (dann nicht im Auto-Vergleich – sie zählt nur einmal)"]].forEach(([k,t])=>{
       const c=document.createElement("label"); c.className="f check"; c.style.gridColumn="1/-1";
       c.innerHTML=`<input type="checkbox" data-amc="${k}" ${am[k]!==false?"checked":""}> ${t}`;
       c.querySelector("input").addEventListener("change",ev=>{ am[k]=ev.target.checked; persist(); rerender(); }); h.appendChild(c); });
@@ -1639,7 +1639,7 @@ function renderCar(first){
   $("car-kpis").innerHTML =
     kpi(eur(dI),"Cupra Leon, 36 Monate",`${nf(r.l100,1)} l/100 km${i.useLog&&r.fs.l100?" (Tankbuch)":""}, ${nf(r.ip.v,3)} €/l ${r.ip.label}, Sprit ${eur(r.iceFuelY)}/Jahr`) +
     kpi(eur(dE),"Cupra Tavascan, 36 Monate",`${kwh(r.kwhY)}/Jahr, Strom ${eur(r.evEnergyY)}/Jahr (zu Hause nur Arbeitspreis)`) +
-    kpi((dE<dI?"Tavascan ":"Leon ")+eur(Math.abs(dE-dI)),"günstiger über 36 Monate",`${eur(Math.abs(dE-dI)/36)} pro Monat`);
+    kpi((dE<dI?"Tavascan ":"Leon ")+eur(Math.abs(dE-dI)),"günstiger über 36 Monate",`${eur(Math.abs(dE-dI)/36)} pro Monat${r.thgInAmort?`; ohne THG-Prämie (${eur(+e.thg)}/Jahr zählt in der Amortisation)`:""}`);
   chart("car-cum",{type:"line",data:{labels:r.iceCum.map((_,m)=>"Monat "+m),datasets:[
     {label:"Vorteil Tavascan",data:r.iceCum.map((v,m)=>v-r.evCum[m]),borderColor:css("--batt"),backgroundColor:"transparent",pointRadius:0,borderWidth:2,fill:{target:"origin",above:css("--batt")+"33",below:css("--warn")+"33"}},
     {label:"Nulllinie",data:r.iceCum.map(()=>0),borderColor:css("--muted"),pointRadius:0,borderWidth:1,borderDash:[4,3]}]},
