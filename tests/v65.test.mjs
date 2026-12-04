@@ -28,3 +28,11 @@ test('Ladebuch: geleerte Notiz wird als null gespeichert, unberührte Einträge 
   assert.equal(toDb.charge({ id: 'a', d: '2026-12-04', k: 10, e: 0, o: 'zu Hause', n: '', nClr: true }).note, null);
   assert.ok(!('note' in toDb.charge({ id: 'a', d: '2026-12-04', k: 10, e: 0, o: 'zu Hause', n: '' })));
 });
+
+test('v0.65.1: THG-Prämie in der Amortisation erst ab Januar, wenn die Übergabe nach dem 15.11. liegt', () => {
+  const mk = start => createCalc(stateFromDb({ ...db, tariffs: [{ id: 't', grp: 'as', name: 'x', valid_from: '2025-01-01', ap_ct: 33, gp_eur_year: 100 }], investments: [{ id: 'i', day: '2026-01-01', name: 'x', cost: 1000 }],
+    settings: { data: { amort: { years: 5 }, cars: { ice: {}, ev: { start, thg: 240 } } } } })).amortTimeline();
+  const late = mk('2026-12-04'), early = mk('2026-06-10');
+  assert.equal(late.thgK, '2027-01'); assert.equal(late.thgYear, 240);
+  assert.equal(early.thgK, '2026-06');
+});

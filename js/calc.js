@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.65.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.0';
+import { hpSum } from './hp.js?v=0.65.1';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.1';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -441,6 +441,8 @@ export function createCalc(S) {
     const am = S.amort || {};
     return +am.apNext > 0 && am.apNextFrom && am.apNextFrom > d ? { ap: +am.apNext, from: am.apNextFrom, src: 'amort' } : null;
   }
+  // v0.65.1: THG-Quote – Antrag fürs laufende Jahr nur bis 15.11. (UBA-Frist); später übergebene Fahrzeuge zählen ab Januar
+  const thgFirstK = st => (!st ? null : st.slice(5) > '11-15' ? `${+st.slice(0, 4) + 1}-01` : monthKey(st));
   function amortTimeline(opt = {}) {
     const choice = opt.pub;
     const am = S.amort, items = S.invest.filter(x => x.cat !== 'refund').map(x => ({ ...x, date: x.date || A.dates[0] })).sort((a, b) => a.date.localeCompare(b.date));
@@ -479,7 +481,7 @@ export function createCalc(S) {
       else { const w = tarifRechner(tariffBase(), { as: currentTariff('as'), wp: currentTariff('wp') }, S.tarif || {}).wallbox.find(x => x.key === au.s14aMod); s14Year = w ? Math.max(0, -w.vsNone) : 0; }
     }
     const thgYear = am.thg !== false ? (+ev.thg || 0) : 0;
-    const s14K = s14Year ? fcStart('s14a', wbStartK) : null, thgK = thgYear ? fcStart('thg', ev.start ? monthKey(ev.start) : null) : null;
+    const s14K = s14Year ? fcStart('s14a', wbStartK) : null, thgK = thgYear ? fcStart('thg', thgFirstK(ev.start)) : null;
     const prof = {}, profFeed = {}; let k = lastK;
     for (let j = 0; j < 12; j++) { const cm = k.slice(5, 7); if (prof[cm] === undefined) { prof[cm] = act[k] || 0; profFeed[cm] = feedK[k] || 0; } const y = +k.slice(0, 4), m = +k.slice(5, 7); k = m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, '0')}`; }
     const labels = [], cumS = [], cumI = [], proj = []; let cs = 0, be = null; k = startK;

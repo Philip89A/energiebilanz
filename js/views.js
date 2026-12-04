@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.0';
-import { parseNum } from './queue.js?v=0.65.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.65.0';
-import { explainAll } from './explain.js?v=0.65.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.65.0';
-import { fetchGridPrice } from './gridprice.js?v=0.65.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.65.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.1';
+import { parseNum } from './queue.js?v=0.65.1';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.1';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.1';
+import { parseHpCsv, hpSum } from './hp.js?v=0.65.1';
+import { explainAll } from './explain.js?v=0.65.1';
+import { fetchGridCo2 } from './gridco2.js?v=0.65.1';
+import { fetchGridPrice } from './gridprice.js?v=0.65.1';
+import { DYN_DEFAULTS } from './dyn.js?v=0.65.1';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
