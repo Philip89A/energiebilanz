@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.65.2';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.2';
+import { hpSum } from './hp.js?v=0.65.3';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.3';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -1023,6 +1023,10 @@ export function createCalc(S) {
     if (i.priceSrc === 'lastN') { const p = fuelPrice(Math.max(1, +i.priceN || 20)); if (p.price) return { v: p.price, label: `Ø der letzten ${p.count} Tankvorgänge` }; }
     return { v: i.price, label: i.priceSrc === 'manual' ? 'manuell' : 'manuell (Tankbuch noch leer)' };
   }
+  // v0.65.3: THG-Prämie zählt genau einmal – in der Amortisation (Gesamtentscheidung E-Auto + Speicher + Wallbox), solange sie
+  // dort eingeschaltet ist; sonst im Auto-Vergleich
+  function thgInAmort() { return S.amort.thg !== false && +(S.cars.ev || {}).thg > 0; }
+  function thgCar() { return thgInAmort() ? 0 : +(S.cars.ev || {}).thg || 0; }
   function carCalc(today) {
     const i = S.cars.ice, e = S.cars.ev, fs = fuelStats(), apAS = (currentTariff('as')?.ap || 33) / 100;
     const l100 = (i.useLog && fs.l100) ? fs.l100 : i.l100;
@@ -1036,10 +1040,10 @@ export function createCalc(S) {
     const evEnergyY = grid * apAS + pv * S.amort.feedin / 100 + pub * e.pricePublic;
     const evM = e.rate + (evEnergyY + e.ins + e.tax) / 12;
     const iceCum = [], evCum = []; let a = 0, b = +e.transfer || 0;
-    for (let m = 0; m <= 36; m++) { if (m > 0) { a += iceM; b += evM; if (m % 12 === 0) b -= +e.thg || 0; } iceCum.push(a); evCum.push(b); }
+    for (let m = 0; m <= 36; m++) { if (m > 0) { a += iceM; b += evM; if (m % 12 === 0) b -= thgCar(); } iceCum.push(a); evCum.push(b); }
     return { l100, ip, iceFuelY, kwhY, evEnergyY, iceCum, evCum, grid, pv, pub, fs, apAS,
       blocks: { ice: { Leasing: i.rate * 36, Energie: iceFuelY * 3, Versicherung: ins * 3, Steuer: tax * 3, 'Räder': wheels * 3, Sonstiges: oth * 3, 'Überführung': 0, 'THG-Prämie': 0 },
-                ev: { Leasing: e.rate * 36, Energie: evEnergyY * 3, Versicherung: e.ins * 3, Steuer: e.tax * 3, 'Räder': 0, Sonstiges: 0, 'Überführung': +e.transfer || 0, 'THG-Prämie': -(+e.thg || 0) * 3 } } };
+                ev: { Leasing: e.rate * 36, Energie: evEnergyY * 3, Versicherung: e.ins * 3, Steuer: e.tax * 3, 'Räder': 0, Sonstiges: 0, 'Überführung': +e.transfer || 0, 'THG-Prämie': -thgCar() * 3 || 0 } }, thgInAmort: thgInAmort() };
   }
 
   /* Kosten & Ersparnisse */
@@ -1055,7 +1059,7 @@ export function createCalc(S) {
     const fuelLog = S.fuel.filter(x => x.d >= from && x.d <= to), fuelIst = fuelLog.reduce((a, b) => a + (+b.e || 0), 0);
     const fuelEst = i.km / 100 * (i.l100) * ip.v * days / 365;
     const leonLease = i.rate * months, leonFix = (i.ins + i.tax + i.other) * days / 365;
-    const r = carCalc(today), tavLease = e.rate * months, tavEnergy = r.evEnergyY * days / 365, tavFix = (e.ins + e.tax - (+e.thg || 0)) * days / 365;
+    const r = carCalc(today), tavLease = e.rate * months, tavEnergy = r.evEnergyY * days / 365, tavFix = (e.ins + e.tax - thgCar()) * days / 365;
     return { m, as, wp, direct, battVal: m.battVal, feedVal, sav: m.sav, cost, boni, net: cost - boni, noPV: cost - boni + (m.sav || 0), days, months,
       mob: { leonLease, fuel: fuelLog.length ? fuelIst : fuelEst, fuelIsIst: fuelLog.length > 0, fuelN: fuelLog.length, leonFix, leon: leonLease + (fuelLog.length ? fuelIst : fuelEst) + leonFix,
              tavLease, tavEnergy, tavFix, tav: tavLease + tavEnergy + tavFix } };
