@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.64.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.64.0';
+import { hpSum } from './hp.js?v=0.65.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -124,7 +124,7 @@ export const toDb = {
   installment: a => ({ id: a.id, grp: a.group, valid_from: a.from, amount: +a.amount, note: a.note || null }),
   investment: x => ({ id: x.id, day: x.date || null, name: x.name, cost: +x.cost || 0, ...(x.cat ? { category: x.cat } : {}), ...('grp' in x ? { grp: String(x.grp || '').trim() || null } : {}) }),   // grp ab v0.64 (Spalte nur senden, wenn geladen/gesetzt)   // Spalte erst ab schema v4
   fuel: x => ({ id: x.id, day: x.d, odometer: +x.km, liters: +x.l, amount: +x.e, fuel_type: x.s || null, full_tank: !!x.full }),
-  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n ? { note: String(x.n).slice(0, 500) } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}) }),   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
+  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n || x.nClr ? { note: x.n ? String(x.n).slice(0, 500) : null } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}) }),   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
   carlog: x => ({ id: x.id, day: x.d, car: x.car, category: x.cat, odometer: x.km ? +x.km : null, amount: +x.e || 0, note: x.note || null }),
   event: e => ({ id: e.id, day: e.d, grp: e.group || null, type: e.type || null, note: e.text || null }),
   payment: x => ({ id: x.id, grp: x.group, day: x.d, amount: +x.amount, kind: x.kind, note: x.note || null }),
@@ -925,6 +925,15 @@ export function createCalc(S) {
   }
 
   /* Fahrzeuge */
+  // v0.65: Auswahl für die Erfassung – abgelöste Zähler (ein anderer Zähler derselben Gruppe hat erst nach dessen letztem Stand
+  // begonnen) und den Leon ab Übergabe des Tavascan ausblenden
+  function activeMeters() {
+    const span = {}; for (const r of S.readings) { const o = span[r.m] = span[r.m] || { first: r.d, last: r.d }; if (r.d < o.first) o.first = r.d; if (r.d > o.last) o.last = r.d; }
+    return S.meters.filter(m => !S.meters.some(o => o.id !== m.id && o.group === m.group && span[o.id] && span[m.id] && span[o.id].first > span[m.id].last));
+  }
+  function activeCars(today) {
+    const st = (S.cars.ev || {}).start; return st && today && today >= st ? ['tavascan'] : ['leon', 'tavascan'];
+  }
   function odoPoints(car) {
     const p = [];
     if (car === 'leon') S.fuel.forEach(x => { if (+x.km) p.push({ d: x.d, km: +x.km }); });
@@ -1628,7 +1637,7 @@ export function createCalc(S) {
     amortTimeline, investTotal, amortPayoff, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
     fuelStats, fuelPrice, icePrice, carCalc, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
     paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
-    W, leaseKm, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
+    W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
     ausbauCosts: p => ausbauCosts(p ?? S.ausbau, S.invest, S.offers || []),
   };
 }

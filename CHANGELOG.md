@@ -875,3 +875,12 @@
   in das allgemeine Guthaben. Break-even und Summen bleiben unverändert.
 - Tests: `tests/v64.test.mjs`, `scripts/v64-check.mjs`.
 
+## v0.65 – Einträge bearbeiten, Erfassen ohne Leon und alten Zähler
+- Tankvorgänge, Ladebuch und Fahrzeugbuch: Stift (✎) je Zeile öffnet eine Bearbeitungszeile (Datum, Kilometerstand, Menge,
+  Betrag, Sorte/Ort/Kategorie, Notiz, Fremdladung). Speichern prüft Pflichtfelder und fragt nach, wenn der Kilometerstand
+  nicht zu den übrigen Ständen des Fahrzeugs passt. Gäste sehen keine Stifte.
+- Ladebuch: eine geleerte Notiz wird jetzt auch in der Datenbank geleert.
+- Erfassen (Startseite): Zählerauswahl ohne abgelöste Zähler (z. B. alter Allgemeinstrom-Zähler nach Zählertausch); ab der
+  Übergabe des Tavascan kein Leon mehr bei Kilometerstand und Fahrzeugbuch, die Kachel „Tanken“ entfällt.
+- Keine Datenbankänderung. Tests: `tests/v65.test.mjs`, `scripts/v65-check.mjs`.
+

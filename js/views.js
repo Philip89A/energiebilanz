@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.64.0';
-import { parseNum } from './queue.js?v=0.64.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.64.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.64.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.64.0';
-import { explainAll } from './explain.js?v=0.64.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.64.0';
-import { fetchGridPrice } from './gridprice.js?v=0.64.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.64.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.0';
+import { parseNum } from './queue.js?v=0.65.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.65.0';
+import { explainAll } from './explain.js?v=0.65.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.65.0';
+import { fetchGridPrice } from './gridprice.js?v=0.65.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.65.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -233,7 +233,7 @@ function renderCarAnalytics(){
   // Fahrzeugbuch-Tabelle
   const rows=S.carlog.map((x,i)=>({...x,i})).filter(x=>PS.inP(x.d)).sort((a,b)=>b.d.localeCompare(a.d));
   $("cl-tbl").innerHTML = rows.length ? `<thead><tr><th>Datum</th><th class="l">Fahrzeug</th><th class="l">Kategorie</th><th>km</th><th>Betrag</th><th class="l">Notiz</th><th></th></tr></thead><tbody>${
-    rows.map(x=>`<tr><td>${dde(x.d)}</td><td class="l">${CARS[x.car]||x.car}</td><td class="l">${esc(x.cat)}</td><td>${x.km?nf(x.km):"–"}</td><td>${x.e?eur(x.e,2):"–"}</td><td class="l">${esc(x.note||"")}</td><td><button class="x" data-del-cl="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
+    rows.map(x=>isLE("carlog",x.i)?carlogEditRow(x):`<tr><td>${dde(x.d)}</td><td class="l">${CARS[x.car]||x.car}</td><td class="l">${esc(x.cat)}</td><td>${x.km?nf(x.km):"–"}</td><td>${x.e?eur(x.e,2):"–"}</td><td class="l">${esc(x.note||"")}</td><td style="white-space:nowrap">${leBtn("carlog",x.i)}<button class="x" data-del-cl="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Noch keine Einträge. Hier landen Kilometerstände ohne Tanken, Versicherung, Steuer, Räderwechsel und alles Weitere mit Datum.</td></tr></tbody>`;
   // KPIs Fahrzeug: gesamter Zeitraum → letzte 12 Monate (wie bisher), sonst der gewählte Zeitraum mit Vergleich
   if(!PS.all){ renderCarPeriodKpis(car,kd,items,PS); return; }
@@ -1702,10 +1702,10 @@ function renderLog(){
   const ivMap = new Map(fs.intervals.map(iv=>[iv.to,iv]));
   const fr=S.fuel.map((x,i)=>({...x,i})).sort((a,b)=>b.d.localeCompare(a.d));
   $("fu-tbl").innerHTML = fr.length? `<thead><tr><th>Datum</th><th>km</th><th>Liter</th><th>Betrag</th><th>€/l</th><th class="l">Sorte</th><th>voll</th><th>l/100 km</th><th></th></tr></thead><tbody>${
-    fr.map(x=>{ const iv=ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l,2)}</td><td>${eur(x.e,2)}</td><td>${nf(x.e/x.l,3)}</td><td class="l">${esc(x.s)}</td><td>${x.full?"ja":"nein"}</td><td>${iv?nf(iv.l100,2):""}</td><td><button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`;}).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Noch keine Tankvorgänge. Der erste Eintrag mit „voll getankt“ ist der Startpunkt für die Verbrauchsrechnung.</td></tr></tbody>`;
+    fr.map(x=>{ if(isLE("fuel",x.i)) return fuelEditRow(x); const iv=ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l,2)}</td><td>${eur(x.e,2)}</td><td>${nf(x.e/x.l,3)}</td><td class="l">${esc(x.s)}</td><td>${x.full?"ja":"nein"}</td><td>${iv?nf(iv.l100,2):""}</td><td style="white-space:nowrap">${leBtn("fuel",x.i)}<button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`;}).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Noch keine Tankvorgänge. Der erste Eintrag mit „voll getankt“ ist der Startpunkt für die Verbrauchsrechnung.</td></tr></tbody>`;
   const cr=S.charges.map((x,i)=>({...x,i})).sort((a,b)=>b.d.localeCompare(a.d));
   $("ch-tbl").innerHTML = cr.length? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
-    cr.map(x=>`<tr><td>${dde(x.d)}</td><td>${x.km?nf(x.km):"–"}</td><td>${nf(x.k,1)}</td><td>${eur(x.e,2)}</td><td>${x.k?nf(x.e/x.k,3):"–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td><button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Ladevorgänge erfassen, sobald der Tavascan da ist. Laden zu Hause kommt später aus Wallbox- oder Zählerdaten.</td></tr></tbody>`;
+    cr.map(x=>isLE("charge",x.i)?chargeEditRow(x):`<tr><td>${dde(x.d)}</td><td>${x.km?nf(x.km):"–"}</td><td>${nf(x.k,1)}</td><td>${eur(x.e,2)}</td><td>${x.k?nf(x.e/x.k,3):"–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Ladevorgänge erfassen, sobald der Tavascan da ist. Laden zu Hause kommt später aus Wallbox- oder Zählerdaten.</td></tr></tbody>`;
 }
 
 /* ---------- Daten ---------- */
@@ -1856,13 +1856,66 @@ export function startViews(){
 }
 export { route, rerender };
 
+/* ---------- v0.65: Einträge in Tank-, Lade- und Fahrzeugbuch bearbeiten (✎ je Zeile) ---------- */
+let LE = { kind: null, i: -1 };
+const LE_ARR = { fuel: () => S.fuel, charge: () => S.charges, carlog: () => S.carlog };
+const isLE = (kind, i) => LE.kind === kind && LE.i === i;
+const leBtn = (kind, i) => `<button class="x" data-ed-log="${kind}" data-i="${i}" aria-label="Bearbeiten" title="Bearbeiten">✎</button>`;
+const leNum = v => (v == null || v === "" ? "" : String(v).replace(".", ","));
+const leIn = (k, v, w = 80, type = "text") => `<input type="${type}" ${type === "text" ? 'inputmode="decimal" autocomplete="off"' : ""} data-le="${k}" value="${esc(type === "text" ? leNum(v) : (v ?? ""))}" style="width:${w}px">`;
+const leSel = (k, opts, v) => `<select data-le="${k}" style="width:auto">${[...new Set([...(v != null && v !== "" && !opts.some(o => (Array.isArray(o) ? o[0] : o) === v) ? [v] : []), ...opts])].map(o => { const [val, lab] = Array.isArray(o) ? o : [o, o]; return `<option value="${esc(val)}" ${val === v ? "selected" : ""}>${esc(lab)}</option>`; }).join("")}</select>`;
+const leActs = `<button type="button" data-le-save>Speichern</button> <button type="button" class="ghost" data-le-cancel>Abbrechen</button>`;
+function fuelEditRow(x) {
+  return `<tr class="le-row"><td>${leIn("d", x.d, 140, "date")}</td><td>${leIn("km", x.km)}</td><td>${leIn("l", x.l, 70)}</td><td>${leIn("e", x.e)}</td><td></td>
+    <td class="l">${leSel("s", ["Super E10", "Super E5", "Super Plus", "Diesel"], x.s)}</td><td><input type="checkbox" data-le="full" ${x.full ? "checked" : ""} aria-label="voll getankt"></td><td colspan="2" style="white-space:nowrap">${leActs}</td></tr>`;
+}
+function chargeEditRow(x) {
+  return `<tr class="le-row"><td>${leIn("d", x.d, 140, "date")}</td><td>${leIn("km", x.km)}</td><td>${leIn("k", x.k, 70)}</td><td>${leIn("e", x.e)}</td><td></td>
+    <td class="l">${leSel("o", ["zu Hause", "öffentlich AC", "öffentlich DC", "Arbeitgeber", "Sonstiges"], x.o)}<br><input type="text" data-le="n" maxlength="500" value="${esc(x.n || "")}" placeholder="Kommentar" style="width:180px;margin-top:4px">
+    <br><label class="check" style="margin-top:4px"><input type="checkbox" data-le="g" ${x.g ? "checked" : ""}> Fremdladung</label></td><td style="white-space:nowrap">${leActs}</td></tr>`;
+}
+function carlogEditRow(x) {
+  return `<tr class="le-row"><td>${leIn("d", x.d, 140, "date")}</td><td class="l">${leSel("car", Object.entries(CARS), x.car)}</td><td class="l">${leSel("cat", CAR_CATS, x.cat)}</td>
+    <td>${leIn("km", x.km)}</td><td>${leIn("e", x.e)}</td><td class="l"><input type="text" data-le="note" value="${esc(x.note || "")}" style="min-width:160px"></td><td style="white-space:nowrap">${leActs}</td></tr>`;
+}
+// Werte prüfen, Kilometerstand gegen die übrigen Stände des Fahrzeugs abgleichen, speichern
+function saveLogEdit() {
+  const kind = LE.kind, arr = LE_ARR[kind] && LE_ARR[kind](), x = arr && arr[LE.i], row = document.querySelector("tr.le-row");
+  if (!x || !row) { LE = { kind: null, i: -1 }; rerender(); return; }
+  const el = k => row.querySelector(`[data-le="${k}"]`), v = k => (el(k) ? (el(k).type === "checkbox" ? el(k).checked : el(k).value) : "");
+  const n = k => { const t = String(v(k)).trim(); return t === "" ? null : parseNum(t); };
+  const d = v("d"); if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) { alert("Bitte ein Datum angeben."); return; }
+  const y = { d };
+  if (kind === "fuel") { const km = n("km"), l = n("l"), e = n("e");
+    if (!(km > 0 && l > 0 && e > 0)) { alert("Kilometerstand, Liter und Betrag angeben."); return; }
+    Object.assign(y, { km, l, e, s: v("s"), full: !!v("full") }); }
+  else if (kind === "charge") { const k = n("k"), e = n("e"), km = n("km"), o = v("o"), note = String(v("n")).trim();
+    if (!(k > 0)) { alert("kWh angeben."); return; }
+    if (e != null && !(e >= 0)) { alert("Betrag prüfen."); return; }
+    if (o === "Sonstiges" && !note) { alert("Bei „Sonstiges“ bitte einen Kommentar angeben."); return; }
+    Object.assign(y, { k, e: e ?? 0, km: km > 0 ? km : null, o, n: note, nClr: true, g: !!v("g"), gk: true }); }
+  else { const km = n("km"), e = n("e");
+    if (e != null && !isFinite(e)) { alert("Betrag prüfen."); return; }
+    Object.assign(y, { car: v("car"), cat: v("cat"), km: km > 0 ? km : null, e: e ?? 0, note: String(v("note")).trim() }); }
+  const car = kind === "fuel" ? "leon" : kind === "charge" ? (y.g ? null : "tavascan") : y.car;
+  if (car && y.km) {
+    const pts = odoPoints(car).filter(p => !(p.d === x.d && p.km === +x.km));
+    const bad = pts.find(p => (p.d < y.d && p.km > y.km) || (p.d > y.d && p.km < y.km));
+    if (bad && !confirm(`Der Kilometerstand ${nf(y.km)} km passt nicht zu ${nf(bad.km)} km am ${dde(bad.d)}. Trotzdem speichern?`)) return;
+  }
+  Object.assign(x, y); LE = { kind: null, i: -1 }; write(kind, x); rerender();
+}
+
 /* ---------- Bearbeiten (Referenz: Ereignisse-Block), Schreiben nach Supabase ---------- */
 function wireEditing(){
   const today=iso(new Date()); ["rd-d","fu-d","ch-d","cl-d"].forEach(i=>$(i).value=today); $("rd-t").value=nowHM(); if(!S.readAtOk) $("rd-t").closest("label").hidden=true;
   document.addEventListener("click",e=>{
     const t=e.target.closest("#main button"); if(!t) return;
-    const del=(key,kind,arr)=>{ const i=+t.dataset[key]; if(confirm("Eintrag löschen?")){ const [x]=arr.splice(i,1); remove(kind,x); rerender(); } };
-    if(t.dataset.delRd!==undefined) del("delRd","reading",S.readings);
+    const del=(key,kind,arr)=>{ const i=+t.dataset[key]; if(confirm("Eintrag löschen?")){ const [x]=arr.splice(i,1); LE={kind:null,i:-1}; remove(kind,x); rerender(); } };
+    if(t.dataset.edLog!==undefined){ LE={kind:t.dataset.edLog,i:+t.dataset.i}; rerender(); requestAnimationFrame(()=>document.querySelector("tr.le-row input")?.focus()); }
+    else if(t.dataset.leSave!==undefined) saveLogEdit();
+    else if(t.dataset.leCancel!==undefined){ LE={kind:null,i:-1}; rerender(); }
+    else if(t.dataset.delRd!==undefined) del("delRd","reading",S.readings);
     else if(t.dataset.delFu!==undefined) del("delFu","fuel",S.fuel);
     else if(t.dataset.delCh!==undefined) del("delCh","charge",S.charges);
     else if(t.dataset.delInv!==undefined) del("delInv","investment",S.invest);
@@ -1973,7 +2026,7 @@ function lastReading(m, before) {
 }
 function lastOdo(car, before) { const o = odoPoints(car).filter(x => !before || x.d <= before); return o.length ? o[o.length - 1] : null; }
 function quickSub(kind) {
-  if (kind === "reading") { const m = lsGet("eb_q_meter", "wp"), r = lastReading(m); const mm = S.meters.find(x => x.id === m);
+  if (kind === "reading") { const am = C.activeMeters(), m0 = lsGet("eb_q_meter", "wp"), m = am.some(x => x.id === m0) ? m0 : (am[0] || {}).id, r = lastReading(m); const mm = S.meters.find(x => x.id === m);
     return r ? `${esc(mm?.name || m)}: ${nf(r.v)} kWh am ${dde(r.d)}` : "Noch kein Stand"; }
   if (kind === "fuel") { const f = [...S.fuel].sort((a, b) => b.d.localeCompare(a.d))[0]; return f ? `Zuletzt ${dde(f.d)} · ${nf(f.km)} km` : "Noch kein Tankvorgang"; }
   if (kind === "charge") { const c = [...S.charges].sort((a, b) => b.d.localeCompare(a.d))[0]; return c ? `Zuletzt ${dde(c.d)} · ${nf(c.k, 1)} kWh` : "Noch kein Ladevorgang"; }
@@ -1988,9 +2041,12 @@ const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padSt
 const readAtIso = (d, hm) => (S.readAtOk && d && /^\d{2}:\d{2}$/.test(hm || "")) ? new Date(`${d}T${hm}:00`).toISOString() : null;
 const readHM = r => { if (!r.t) return ""; const x = new Date(r.t); return iso(new Date(x.getTime() - x.getTimezoneOffset() * 6e4)) === r.d ? `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}` : ""; };
 function renderQuick() {
-  if (!$("q-grid").children.length) {
-    $("q-grid").innerHTML = Object.entries(Q_KINDS).map(([k, q]) => `<button type="button" class="qbtn" data-q="${k}"><span class="qt">${q.btn}</span><span class="qs" data-qs="${k}"></span></button>`).join("");
-    $("q-grid").addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b) openQuick(b.dataset.q); });
+  // v0.65: Tanken nur, solange der Leon aktiv ist; Kacheln neu aufbauen, wenn sich die Auswahl ändert
+  const kinds = Object.entries(Q_KINDS).filter(([k]) => k !== "fuel" || C.activeCars(iso(new Date())).includes("leon")), sig = kinds.map(([k]) => k).join();
+  if ($("q-grid").dataset.sig !== sig) {
+    $("q-grid").dataset.sig = sig;
+    $("q-grid").innerHTML = kinds.map(([k, q]) => `<button type="button" class="qbtn" data-q="${k}"><span class="qt">${q.btn}</span><span class="qs" data-qs="${k}"></span></button>`).join("");
+    if (!$("q-grid").dataset.wired) { $("q-grid").dataset.wired = "1"; $("q-grid").addEventListener("click", e => { const b = e.target.closest("[data-q]"); if (b) openQuick(b.dataset.q); }); }
   }
   Object.keys(Q_KINDS).forEach(k => { const el = document.querySelector(`[data-qs="${k}"]`); if (el) el.innerHTML = quickSub(k); });
 }
@@ -2001,8 +2057,8 @@ function openQuick(kind) {
   $("q-msg").innerHTML = "";
   let body = "";
   if (kind === "reading") {
-    const m = lsGet("eb_q_meter", "wp");
-    body = fld("Zähler", `<select id="q-m">${S.meters.map(x => `<option value="${x.id}" ${x.id === m ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`, "wide")
+    const am = C.activeMeters(), m0 = lsGet("eb_q_meter", "wp"), m = am.some(x => x.id === m0) ? m0 : (am[0] || {}).id;
+    body = fld("Zähler", `<select id="q-m">${am.map(x => `<option value="${x.id}" ${x.id === m ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select>`, "wide")
       + fld("Datum", `<input type="date" id="q-d" value="${today}">`) + (S.readAtOk ? fld("Uhrzeit", `<input type="time" id="q-t" value="${nowHM()}">`) : "") + fld(`Stand in <span id="q-unit">${meterUnit(m)}</span>`, num("q-v", meterUnit(m) === "m³" ? "z. B. 123,456" : "z. B. 12530", "decimal"));
   } else if (kind === "fuel") {
     const lastS = ([...S.fuel].sort((a, b) => b.d.localeCompare(a.d))[0] || {}).s || "Super E10";
@@ -2019,13 +2075,13 @@ function openQuick(kind) {
       + `<label class="f check-row"><span><input type="checkbox" id="q-g"> Fremdladung (Gast an der Wallbox, Betrag = erhalten)</span></label>`;
   } else if (kind === "odo") {
     body = fld("Datum", `<input type="date" id="q-d" value="${today}">`)
-      + fld("Fahrzeug", `<select id="q-car">${Object.entries(CARS).map(([k, v]) => `<option value="${k}" ${k === "tavascan" ? "selected" : ""}>${v}</option>`).join("")}</select>`)
+      + fld("Fahrzeug", `<select id="q-car">${C.activeCars(today).map(k => `<option value="${k}" ${k === "tavascan" ? "selected" : ""}>${CARS[k]}</option>`).join("")}</select>`)
       + fld("Kilometerstand", num("q-km", "z. B. 1250", "numeric"));
   } else if (kind === "payment") {
     body = quickPaymentFields(today);
   } else {
     body = fld("Datum", `<input type="date" id="q-d" value="${today}">`)
-      + fld("Fahrzeug", `<select id="q-car">${Object.entries(CARS).map(([k, v]) => `<option value="${k}" ${k === S.ui.logCar ? "selected" : ""}>${v}</option>`).join("")}</select>`)
+      + fld("Fahrzeug", `<select id="q-car">${C.activeCars(today).map(k => `<option value="${k}" ${k === S.ui.logCar ? "selected" : ""}>${CARS[k]}</option>`).join("")}</select>`)
       + fld("Kategorie", `<select id="q-cat">${CAR_CATS.map(c => `<option>${c}</option>`).join("")}</select>`)
       + fld("Kilometerstand", num("q-km", "", "numeric")) + fld("Betrag in €", num("q-e")) + fld("Notiz", `<input type="text" id="q-n">`, "wide");
   }
@@ -2608,11 +2664,11 @@ function renderLogPeriod(PS) {
   const all = fuelStats(), ivMap = new Map(all.intervals.map(iv => [iv.to, iv]));
   const fr = S.fuel.map((x, i) => ({ ...x, i })).filter(x => PS.inP(x.d)).sort((a, b) => b.d.localeCompare(a.d));
   $("fu-tbl").innerHTML = fr.length ? `<thead><tr><th>Datum</th><th>km</th><th>Liter</th><th>Betrag</th><th>€/l</th><th class="l">Sorte</th><th>voll</th><th>l/100 km</th><th></th></tr></thead><tbody>${
-    fr.map(x => { const iv = ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l, 2)}</td><td>${eur(x.e, 2)}</td><td>${nf(x.e / x.l, 3)}</td><td class="l">${esc(x.s)}</td><td>${x.full ? "ja" : "nein"}</td><td>${iv ? nf(iv.l100, 2) : ""}</td><td><button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`; }).join("")}</tbody>`
+    fr.map(x => { if (isLE("fuel", x.i)) return fuelEditRow(x); const iv = ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l, 2)}</td><td>${eur(x.e, 2)}</td><td>${nf(x.e / x.l, 3)}</td><td class="l">${esc(x.s)}</td><td>${x.full ? "ja" : "nein"}</td><td>${iv ? nf(iv.l100, 2) : ""}</td><td style="white-space:nowrap">${leBtn("fuel",x.i)}<button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`; }).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Keine Tankvorgänge im Zeitraum.</td></tr></tbody>`;
   const cr = S.charges.map((x, i) => ({ ...x, i })).filter(x => PS.inP(x.d)).sort((a, b) => b.d.localeCompare(a.d));
   $("ch-tbl").innerHTML = cr.length ? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
-    cr.map(x => `<tr><td>${dde(x.d)}</td><td>${x.km ? nf(x.km) : "–"}</td><td>${nf(x.k, 1)}</td><td>${eur(x.e, 2)}</td><td>${x.k ? nf(x.e / x.k, 3) : "–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td><button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
+    cr.map(x => isLE("charge", x.i) ? chargeEditRow(x) : `<tr><td>${dde(x.d)}</td><td>${x.km ? nf(x.km) : "–"}</td><td>${nf(x.k, 1)}</td><td>${eur(x.e, 2)}</td><td>${x.k ? nf(x.e / x.k, 3) : "–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Keine Ladevorgänge im Zeitraum.</td></tr></tbody>`;
 }
 function renderCarPeriodKpis(car, kd, items, PS) {
