@@ -203,6 +203,7 @@ Stack wie beim Miles-&-More-Tracker: **Supabase** (Postgres + Auth per **E-Mail 
    - ✅ v0.65.1: THG-Prognose in der Amortisation startet ab Januar des Folgejahres, wenn die Übergabe nach dem 15.11. liegt (UBA-Frist, `thgFirstK`).
    - ✅ v0.65.2: `activeMeters` – Tauschtag zählt (neuer Zähler beginnt am oder nach dem letzten Stand des alten und hat danach weitere Stände).
    - ✅ v0.65.3: `thgInAmort()`/`thgCar()` – THG-Prämie zählt genau einmal: bei `amort.thg` an nur in der Amortisation, sonst im Auto-Vergleich (`carCalc`, Mobilitätskosten).
+   - ✅ v0.66: Amortisation, Schalter `amort.carSwitch` (Standard aus): `carSwitch(lastD)` – je Monat der Leasinglaufzeit ab `cars.ev.start` Leon-Gegenrechnung (`carCalc().iceCum[1]`) minus Tavascan (Rate + Laden zum Arbeitspreis/öffentlich + (ins+tax)/12 + einmalige Fahrzeugbuch-Ausgaben ohne Versicherung/Steuer/Kilometerstand, auch bis 92 Tage vor Übergabe). Gemessen vor dem letzten Anker-Monat (Wallbox-kWh ohne Fremdladungen × Arbeitspreis, öffentlich aus dem Ladebuch), sonst Modell. Im Zeitraum entfällt die Wallbox-Ersparnis (nur Fremdladungs-Marge), danach wieder Normalmodell. Grafik mit Linie „ohne Auto-Wechsel“, Break-even mit Vergleich. `transferOf(car)`: Feld `transfer` oder letzte „Überführung“ im Fahrzeugbuch; Leon = Nachfolger-Gegenrechnung (in `carCalc` iceCum[0] und im Startmonat von `carSwitch`). Prüfung: `v66-check`.
 
 ## Mapping seed_state.json → Tabellen
 - `anker` {start, n, c:{ev, imp, n2h, s2h, s2b, bch, bdis, b2h, use, gen, feed, pv1..pv4}} → `anker_daily`

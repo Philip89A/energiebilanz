@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.65.3';
-import { parseNum } from './queue.js?v=0.65.3';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.65.3';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.65.3';
-import { parseHpCsv, hpSum } from './hp.js?v=0.65.3';
-import { explainAll } from './explain.js?v=0.65.3';
-import { fetchGridCo2 } from './gridco2.js?v=0.65.3';
-import { fetchGridPrice } from './gridprice.js?v=0.65.3';
-import { DYN_DEFAULTS } from './dyn.js?v=0.65.3';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.66.0';
+import { parseNum } from './queue.js?v=0.66.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.66.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.66.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.66.0';
+import { explainAll } from './explain.js?v=0.66.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.66.0';
+import { fetchGridPrice } from './gridprice.js?v=0.66.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.66.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1396,6 +1396,8 @@ function slider(host, obj, key, label, min, max, step, unit, dec=1){
   wrap.querySelector("input").addEventListener("input",e=>{ obj[key]=+e.target.value; wrap.querySelector("output").textContent=`${nf(obj[key],dec)} ${unit}`; persist(); rerender(); });
   host.appendChild(wrap);
 }
+const amortTimeline0 = () => C.amortTimeline({ carSwitch: false });
+const prevMonthK = k => { const y = +k.slice(0, 4), m = +k.slice(5, 7); return m === 1 ? `${y - 1}-12` : `${y}-${String(m - 1).padStart(2, "0")}`; };
 function renderAmort(first){
   const inv = C.investTotal(), nInv = S.invest.filter(x=>x.cat!=="refund").length;   // v0.18: Erstattungen zählen als Ersparnis
   const {from,to}=last12(), base=pvSavings(from,to).eur, am=S.amort;
@@ -1407,11 +1409,12 @@ function renderAmort(first){
   $("am-kpis").innerHTML =
     kpi(eur(inv,2),"Investition gesamt", `${nInv} Positionen, Verkäufe abgezogen${openOffers()?`; offen aus Angeboten ${eur(openOffers(),2)} (zählt erst nach Buchung)`:""}`) +
     kpi(eur(base+wb12+ref12),"Ersparnis letzte 12 Monate", (tl.wbFrom ? `PV ${eur(base)} zum Arbeitspreis, Wallbox ${eur(wb12)} gegenüber öffentlichem Laden` : "Nur Arbeitspreis")+(ref12?`, Erstattungen ${eur(ref12)}`:"")) +
-    kpi(tl.be?monthLabel(tl.be):"–","Break-even", tl.be?`${nf(beYears,1)} Jahre nach der ersten Investition`:"Nicht innerhalb der Betrachtungsdauer") +
+    kpi(tl.be?monthLabel(tl.be):"–","Break-even", (tl.be?`${nf(beYears,1)} Jahre nach der ersten Investition`:"Nicht innerhalb der Betrachtungsdauer")+(tl.car?(()=>{ const b0=amortTimeline0().be; return `; ohne Auto-Wechsel ${b0?monthLabel(b0):"nicht im Zeitraum"}`; })():"")) +
     kpi(eur(realized+wbAll+refAll),"Bereits erwirtschaftet",`Seit ${dde(A.dates[0])}${inv?`, ${pct((realized+wbAll+refAll)/inv)} der Investition`:""}${tl.wbFrom?`, davon Wallbox ${eur(wbAll)}`:""}${refAll?`, davon Erstattungen ${eur(refAll)}`:""}`);
   const fc=[tl.s14K?`§14a-Gutschrift ${eur(tl.s14Year)} pro Jahr ab ${monthLabel(tl.s14K)} (Wert der Ausbau-Seite)`:"", tl.thgK?`THG-Prämie ${eur(tl.thgYear)} pro Jahr ab ${monthLabel(tl.thgK)} – als Teil der Gesamtentscheidung E-Auto + Speicher + Wallbox; im Auto-Vergleich zählt sie deshalb nicht`:""].filter(Boolean);
   const nx=tl.nextAp, nxNote=nx?flag(`Prognose ab ${monthLabel(nx.from.slice(0,7))} mit ${nf(nx.ap,2)} ct/kWh statt heute ${nf(tl.apNow*100,2)} ct/kWh (${nx.src==="tariff"?`eingetragener Tarif „${esc(nx.name||"")}“`:"Annahme unter „Annahmen“"}); die Strompreissteigerung läuft ab dann von diesem Preis weiter. Gilt für PV-Ersparnis und Wallbox.`):"";
-  $("am-wb-note").innerHTML = nxNote + (fc.length ? flag(`Prognose enthält ${fc.join("; ")}. Abschaltbar unter „Annahmen“. Gebuchte Gutschriften (Kategorie „Erstattung/Gutschrift“, Name mit „14a“ bzw. „THG“) ersetzen die Prognose für die folgenden 12 Monate.`, true) : "") + (tl.wbFrom ? flag(`Wallbox ab ${dde(tl.wbFrom)}: gemessen aus den eigenen Ladevorgängen „zu Hause“ gegenüber ${esc(tl.pub.name)} (kWh × Preis − Arbeitspreis, dazu die Grundgebühr je Monat ab Übergabe), Prognose ${eur(tl.wbYear)} pro Jahr aus dem Auto-Vergleich, effektiv ${nf(tl.pubEff,2)} €/kWh öffentlich inkl. Grundgebühr. Solarstrom im Auto steckt bereits in der PV-Ersparnis; Fremdladungen zählen mit ihrer Marge (Erstattung − kWh × Arbeitspreis).`, true) : "");
+  const cr=tl.car, carNote=cr?flag(`Auto-Wechsel eingerechnet (${monthLabel(cr.startK)}–${monthLabel(prevMonthK(cr.endK))}): Leon als Gegenrechnung (Nachfolger-Verbrenner) ${eur(cr.iceM)} pro Monat${cr.iceTransfer?` plus ${eur(cr.iceTransfer)} Überführung`:""}, Tavascan im Modell ${eur(cr.evModelM)} pro Monat (Rate, Laden zum Arbeitspreis bzw. öffentlich, Versicherung/Steuer) plus einmalige Ausgaben aus dem Fahrzeugbuch${cr.measured?`; ${nf(cr.measured)} ${cr.measured===1?"Monat":"Monate"} mit gemessenem Laden`:""}. Summe über die Laufzeit ${cr.sum>=0?"+":"−"}${eur(Math.abs(cr.sum))}. Die Wallbox-Ersparnis gegenüber öffentlichem Laden zählt nicht extra (steckt in den Tavascan-Kosten), Fremdladungen weiter. Gestrichelt grau: Ersparnis ohne Auto-Wechsel.`):"";
+  $("am-wb-note").innerHTML = nxNote + carNote + (fc.length ? flag(`Prognose enthält ${fc.join("; ")}. Abschaltbar unter „Annahmen“. Gebuchte Gutschriften (Kategorie „Erstattung/Gutschrift“, Name mit „14a“ bzw. „THG“) ersetzen die Prognose für die folgenden 12 Monate.`, true) : "") + (tl.wbFrom ? flag(`Wallbox ab ${dde(tl.wbFrom)}: gemessen aus den eigenen Ladevorgängen „zu Hause“ gegenüber ${esc(tl.pub.name)} (kWh × Preis − Arbeitspreis, dazu die Grundgebühr je Monat ab Übergabe), Prognose ${eur(tl.wbYear)} pro Jahr aus dem Auto-Vergleich, effektiv ${nf(tl.pubEff,2)} €/kWh öffentlich inkl. Grundgebühr. Solarstrom im Auto steckt bereits in der PV-Ersparnis; Fremdladungen zählen mit ihrer Marge (Erstattung − kWh × Arbeitspreis).`, true) : "");
   renderPub(tl); renderPayoff(tl);
   const gOk=S.invest.some(x=>"grp" in x);   // v0.64: Spalte „Gruppe“ erst nach docs/UPDATE_V64.sql
   $("am-inv").innerHTML = `<thead><tr><th class="l">Position</th><th class="l">Kategorie</th><th class="l">Datum</th><th>Kosten €</th>${gOk?`<th class="l" title="Kauf, Verkauf, Erstattung und Rücksendekosten mit gleichem Gruppennamen werden miteinander verrechnet">Gruppe</th>`:""}<th></th></tr></thead><tbody>${
@@ -1432,16 +1435,20 @@ function renderAmort(first){
     const lp=document.createElement("label"); lp.className="f"; lp.textContent="Neuer Arbeitspreis ct/kWh (brutto)"; const pn=document.createElement("input"); pn.type="number"; pn.step="0.01"; pn.id="am-apnext"; pn.placeholder="leer = wie heute"; pn.value=am.apNext??"";
     pn.addEventListener("change",()=>{ const v=parseNum(pn.value); am.apNext=v>0?v:null; persist(); rerender(); }); lp.appendChild(pn); h.appendChild(lp);
     // v0.18: Prognose von Gutschriften an/aus
-    [["s14aFc","§14a-Gutschrift in der Prognose (Wert der Ausbau-Seite)"],["thg","THG-Prämie in der Prognose (dann nicht im Auto-Vergleich – sie zählt nur einmal)"]].forEach(([k,t])=>{
+    [["s14aFc","§14a-Gutschrift in der Prognose (Wert der Ausbau-Seite)"],["thg","THG-Prämie in der Prognose (dann nicht im Auto-Vergleich – sie zählt nur einmal)"],
+     ["carSwitch","Auto-Wechsel Leon → Tavascan einrechnen (36 Monate Leasing; die Wallbox-Ersparnis gegenüber öffentlichem Laden zählt dann nicht extra)"]].forEach(([k,t])=>{
       const c=document.createElement("label"); c.className="f check"; c.style.gridColumn="1/-1";
-      c.innerHTML=`<input type="checkbox" data-amc="${k}" ${am[k]!==false?"checked":""}> ${t}`;
+      const on = k==="carSwitch" ? am[k]===true : am[k]!==false;   // v0.66: Auto-Wechsel ist standardmäßig aus
+      c.innerHTML=`<input type="checkbox" data-amc="${k}" ${on?"checked":""}> ${t}`;
       c.querySelector("input").addEventListener("change",ev=>{ am[k]=ev.target.checked; persist(); rerender(); }); h.appendChild(c); });
   }
+  const tl0 = tl.car ? amortTimeline0() : null;   // v0.66: Vergleichslinie ohne Auto-Wechsel
   const lab=tl.labels.map(monthLabel), li=tl.proj.indexOf(true);
   chart("am-chart",{type:"line",data:{labels:lab,datasets:[
     {label:"Ersparnis gemessen",data:tl.cumS.map((v,j)=>tl.proj[j]?null:v),borderColor:css("--sun"),backgroundColor:css("--sun"),pointRadius:0,borderWidth:2.5},
     {label:"Ersparnis Prognose",data:tl.cumS.map((v,j)=>(tl.proj[j]||j===li-1)?v:null),borderColor:css("--sun"),borderDash:[5,4],backgroundColor:css("--sun"),pointRadius:0,borderWidth:2},
-    {label:"Investition kumuliert",data:tl.cumI,borderColor:css("--ink"),backgroundColor:css("--ink"),pointRadius:0,borderWidth:1.5,stepped:true}]},
+    {label:"Investition kumuliert",data:tl.cumI,borderColor:css("--ink"),backgroundColor:css("--ink"),pointRadius:0,borderWidth:1.5,stepped:true},
+    ...(tl0?[{label:"Ersparnis ohne Auto-Wechsel",data:tl0.cumS,borderColor:css("--muted"),borderDash:[2,3],backgroundColor:css("--muted"),pointRadius:0,borderWidth:1.5}]:[])]},
     options:{plugins:{tooltip:numTip("€")},scales:{x:{ticks:{maxTicksLimit:12}},y:{title:{display:true,text:"€"}}}}});
 }
 
@@ -1617,7 +1624,7 @@ function renderCar(first){
     ss.addEventListener("change",()=>{ i.priceSrc=ss.value; persist(); renderCar(false); }); sl.appendChild(ss); hi.appendChild(sl);
     numField(hi,i,"priceN","N Tankvorgänge","1"); numField(hi,i,"price","Spritpreis manuell €/l","0.01");
     const info=document.createElement("div"); info.id="car-price-info"; info.style.gridColumn="1/-1"; info.className="note"; info.style.fontSize="13px"; info.style.color="var(--muted)"; hi.appendChild(info);
-    numField(hi,i,"ins","Versicherung €/Jahr","1"); numField(hi,i,"tax","Kfz-Steuer €/Jahr","1");
+    numField(hi,i,"transfer","Überführung Nachfolger € (leer = aus Fahrzeugbuch)","1"); numField(hi,i,"ins","Versicherung €/Jahr","1"); numField(hi,i,"tax","Kfz-Steuer €/Jahr","1");
     numField(hi,i,"other","Sonstiges €/Jahr","1");
     const cb=document.createElement("label"); cb.className="f"; cb.style.flexDirection="row"; cb.style.alignItems="center"; cb.style.color="var(--ink)";
     cb.innerHTML=`<input type="checkbox" ${i.useLog?"checked":""}> Verbrauch aus Tankbuch`; cb.querySelector("input").addEventListener("change",ev=>{i.useLog=ev.target.checked;persist();renderCar(false);}); hi.appendChild(cb);
@@ -1631,7 +1638,7 @@ function renderCar(first){
     numField(he,e,"shHome","Anteil Laden zu Hause %","1"); numField(he,e,"shPV","davon aus PV %","1");
     numField(he,e,"pricePublic","Öffentlich unterwegs €/kWh","0.01"); numField(he,e,"ins","Versicherung €/Jahr","1");
     numField(he,e,"tax","Kfz-Steuer €/Jahr","1"); numField(he,e,"thg","THG-Prämie €/Jahr","1");
-    numField(he,e,"transfer","Überführung/Zulassung €","1");
+    numField(he,e,"transfer","Überführung/Zulassung € (leer = aus Fahrzeugbuch)","1");
   }
   const r=carCalc(), dI=r.iceCum[36], dE=r.evCum[36];
   const pa=fuelPrice(0), pn=fuelPrice(Math.max(1,+i.priceN||20)), pi=$("car-price-info");
