@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.65.2';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.2';
+import { hpSum } from './hp.js?v=0.66.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.66.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -443,6 +443,37 @@ export function createCalc(S) {
   }
   // v0.65.1: THG-Quote – Antrag fürs laufende Jahr nur bis 15.11. (UBA-Frist); später übergebene Fahrzeuge zählen ab Januar
   const thgFirstK = st => (!st ? null : st.slice(5) > '11-15' ? `${+st.slice(0, 4) + 1}-01` : monthKey(st));
+  // v0.66: Auto-Wechsel Leon → Tavascan für die Amortisation – je Monat der Leasinglaufzeit ab Übergabe: Kosten Leon
+  // (Gegenrechnung wie im Auto-Vergleich) minus Kosten Tavascan. Tavascan: Rate + Laden + Versicherung/Steuer (Jahreswerte ÷ 12)
+  // + einmalige Ausgaben aus dem Fahrzeugbuch (Überführung, Räder, Wartung …; auch bis 3 Monate vor der Übergabe gebucht).
+  // Laden gemessen (Monate vor dem letzten Anker-Monat): Wallbox-kWh laut Anker ohne Fremdladungen × Arbeitspreis, ersatzweise
+  // Ladebuch „zu Hause“; öffentlich = Beträge im Ladebuch. Sonst Modell: kWh zu Hause × Arbeitspreis + öffentlich × Vergleichspreis.
+  // Solarstrom fürs Auto steckt bereits in der PV-Ersparnis (Eigenverbrauch × Arbeitspreis), deshalb hier alle kWh zum Arbeitspreis.
+  function carSwitch(lastD) {
+    const e = S.cars.ev || {}; if (!e.start) return null;
+    const r = carCalc(lastD), iceM = r.iceCum[1] - r.iceCum[0], apOf = dd => ((tariffAt('as', dd) || currentTariff('as'))?.ap || 0) / 100;
+    const homeY = r.kwhY * (+e.shHome || 0) / 100, pubY = r.kwhY - homeY, fixM = ((+e.ins || 0) + (+e.tax || 0)) / 12;
+    const evModelM = (+e.rate || 0) + (homeY * apOf(lastD) + pubY * (+e.pricePublic || 0)) / 12 + fixM;
+    const months = +e.months || 36, lastK = monthKey(lastD), pre = addDays(e.start, -92), d = {}, src = {};
+    const once = x => x.car === 'tavascan' && +x.e && !['Kilometerstand', 'Versicherung', 'Kfz-Steuer'].includes(x.cat);
+    let k = monthKey(e.start); const startK = k;
+    for (let j = 0; j < months; j++, k = nextMonth(k)) {
+      const from = `${k}-01`, to = monthEnd(k);
+      const led = S.carlog.filter(x => once(x) && ((x.d >= from && x.d <= to) || (j === 0 && x.d >= pre && x.d < from))).reduce((a, x) => a + +x.e, 0);
+      let evM;
+      if (k < lastK) {
+        const ch = S.charges.filter(x => x.d >= from && x.d <= to);
+        let home = 0, seen = false;
+        A.dates.forEach((dd, i) => { if (dd >= from && dd <= to && A.c.wb[i] != null) { seen = true; home += (+A.c.wb[i] || 0) * apOf(dd); } });
+        if (seen) home -= ch.filter(x => x.g).reduce((a, x) => a + (+x.k || 0) * apOf(x.d), 0);
+        else home = ch.filter(x => !x.g && x.o === 'zu Hause').reduce((a, x) => a + (+x.k || 0) * apOf(x.d), 0);
+        const pub = ch.filter(x => !x.g && x.o !== 'zu Hause').reduce((a, x) => a + (+x.e || 0), 0);
+        evM = (+e.rate || 0) + Math.max(0, home) + pub + fixM; src[k] = 'm';
+      } else { evM = evModelM; src[k] = 'p'; }
+      d[k] = iceM - evM - led + (j === 0 ? transferOf('leon') : 0);   // Gegenrechnung: Nachfolger-Verbrenner mit Überführung
+    }
+    return { d, src, startK, endK: k, months, iceM, evModelM, iceTransfer: transferOf('leon') };
+  }
   function amortTimeline(opt = {}) {
     const choice = opt.pub;
     const am = S.amort, items = S.invest.filter(x => x.cat !== 'refund').map(x => ({ ...x, date: x.date || A.dates[0] })).sort((a, b) => a.date.localeCompare(b.date));
@@ -458,9 +489,11 @@ export function createCalc(S) {
     // Wallbox (v0.9): gemessen = Laden zu Hause laut Ladebuch × (öffentlicher Preis − Arbeitspreis), ab erster
     // Wallbox-Investition; Prognose aus dem Auto-Vergleich (kWh zu Hause pro Jahr) ab Übergabe des E-Autos
     const wbFrom = wallboxFrom(), ev = S.cars.ev || {}, wbK = {};
+    // v0.66: Auto-Wechsel einrechnen (Schalter amort.carSwitch) – dann zählt die Wallbox nur noch mit der Marge aus Fremdladungen
+    const car = (opt.carSwitch !== undefined ? opt.carSwitch : am.carSwitch === true) ? carSwitch(lastD) : null;
     // v0.58: je Monat Ersparnis gegenüber dem Vergleichstarif (kWh, Grundgebühr) plus Marge aus Fremdladungen
     if (wbFrom) for (let mk = monthKey(wbFrom); mk <= lastK; mk = nextMonth(mk)) {
-      const h = homeCharging([`${mk}-01`, wbFrom].sort()[1], monthEnd(mk), choice); wbK[mk] = h.saving + h.guest.margin; }
+      const h = homeCharging([`${mk}-01`, wbFrom].sort()[1], monthEnd(mk), choice); wbK[mk] = (car && mk >= car.startK && mk < car.endK ? 0 : h.saving) + h.guest.margin; }
     const tb = wbFrom ? tariffBase() : null, apNow = ((tariffAt('as', lastD) || currentTariff('as'))?.ap || 0) / 100, pubNow = pubTariff(lastD, choice);
     // v0.63: neuer Arbeitspreis in der Prognose – ein eingetragener künftiger Tarif (gültig nach dem letzten Messtag) geht vor,
     // sonst die Annahme amort.apNext ab amort.apNextFrom. Die Preissteigerung läuft ab dem Wechsel von diesem Preis weiter.
@@ -488,13 +521,14 @@ export function createCalc(S) {
     const total = am.years * 12; let idxLast = null;
     for (let j = 0; j < total; j++) {
       let v;
-      if (k <= lastK) { v = (act[k] || 0) + (wbK[k] || 0) + (refK[k] || 0); if (k === lastK) idxLast = j; }
+      if (k <= lastK) { v = (act[k] || 0) + (wbK[k] || 0) + (refK[k] || 0) + (car ? car.d[k] || 0 : 0); if (k === lastK) idxLast = j; }
       else {
         const yrs = (j - (idxLast ?? j)) / 12, cm = k.slice(5, 7), nx = nextK && k >= nextK;
         const g = Math.pow(1 + am.priceInc / 100, nx ? Math.max(0, mDiff(nextK, k)) / 12 : yrs);   // Preissteigerung, nach Wechsel ab neuem Preis
         v = (prof[cm] || 0) * (nx ? apRatio : 1) * g * Math.pow(1 - am.degr / 100, yrs);
         const fd = `${k}-15`; if (am.feedin && (!am.feedinFrom || fd >= am.feedinFrom)) v += (profFeed[cm] || 0) * am.feedin / 100;
-        if (wbStartK && k >= wbStartK) v += (nx ? wbYearNext : wbYear) / 12 * g;
+        if (wbStartK && k >= wbStartK && !(car && k >= car.startK && k < car.endK)) v += (nx ? wbYearNext : wbYear) / 12 * g;   // im Auto-Wechsel-Zeitraum steckt das Laden in den Tavascan-Kosten
+        if (car) v += car.d[k] || 0;
         v += (refK[k] || 0) + (s14K && k >= s14K ? s14Year / 12 : 0) + (thgK && k >= thgK ? thgYear / 12 : 0);
       }
       cs += v; const me = monthEnd(k), ci = items.filter(x => x.date <= me).reduce((s, x) => s + (+x.cost || 0), 0);
@@ -502,7 +536,7 @@ export function createCalc(S) {
       if (be === null && ci > 0 && cs >= ci && j > 0) be = k;
       k = nextMonth(k);
     }
-    return { labels, cumS, cumI, proj, be, startK, lastK, apNow, nextAp, wbFrom, wbYear, refunds, s14Year, s14K, thgYear, thgK, pub: pubNow,
+    return { labels, cumS, cumI, proj, be, startK, lastK, apNow, nextAp, car: car ? { startK: car.startK, endK: car.endK, months: car.months, iceM: car.iceM, evModelM: car.evModelM, iceTransfer: car.iceTransfer, sum: Object.values(car.d).reduce((a, b) => a + b, 0), measured: Object.values(car.src).filter(x => x === 'm').length } : null, wbFrom, wbYear, refunds, s14Year, s14K, thgYear, thgK, pub: pubNow,
       pubEff: tb && tb.evHome > 0 ? pubYearCost(pubNow, tb.evHome) / tb.evHome : +pubNow.ap || 0 };
   }
   // v0.60: Simulation dynamischer Tarif über die letzten `days` Tage mit Anker-Daten und Börsenpreisen. Hausverbrauch =
@@ -1023,6 +1057,16 @@ export function createCalc(S) {
     if (i.priceSrc === 'lastN') { const p = fuelPrice(Math.max(1, +i.priceN || 20)); if (p.price) return { v: p.price, label: `Ø der letzten ${p.count} Tankvorgänge` }; }
     return { v: i.price, label: i.priceSrc === 'manual' ? 'manuell' : 'manuell (Tankbuch noch leer)' };
   }
+  // v0.65.3: THG-Prämie zählt genau einmal – in der Amortisation (Gesamtentscheidung E-Auto + Speicher + Wallbox), solange sie
+  // dort eingeschaltet ist; sonst im Auto-Vergleich
+  function thgInAmort() { return S.amort.thg !== false && +(S.cars.ev || {}).thg > 0; }
+  function thgCar() { return thgInAmort() ? 0 : +(S.cars.ev || {}).thg || 0; }
+  // v0.66: Überführung je Fahrzeug – eingetragener Wert, sonst die letzte „Überführung“ im Fahrzeugbuch. Beim Leon ist das die
+  // Gegenrechnung für einen Nachfolger-Verbrenner (sein Leasing endete ohnehin), beim Tavascan die tatsächliche Überführung.
+  function transferOf(car) {
+    const set = car === 'leon' ? +(S.cars.ice || {}).transfer : +(S.cars.ev || {}).transfer; if (set > 0) return set;
+    const l = S.carlog.filter(x => x.car === car && x.cat === 'Überführung' && +x.e).sort((a, b) => b.d.localeCompare(a.d))[0]; return l ? +l.e : 0;
+  }
   function carCalc(today) {
     const i = S.cars.ice, e = S.cars.ev, fs = fuelStats(), apAS = (currentTariff('as')?.ap || 33) / 100;
     const l100 = (i.useLog && fs.l100) ? fs.l100 : i.l100;
@@ -1035,11 +1079,11 @@ export function createCalc(S) {
     const home = kwhY * e.shHome / 100, pv = home * e.shPV / 100, grid = home - pv, pub = kwhY - home;
     const evEnergyY = grid * apAS + pv * S.amort.feedin / 100 + pub * e.pricePublic;
     const evM = e.rate + (evEnergyY + e.ins + e.tax) / 12;
-    const iceCum = [], evCum = []; let a = 0, b = +e.transfer || 0;
-    for (let m = 0; m <= 36; m++) { if (m > 0) { a += iceM; b += evM; if (m % 12 === 0) b -= +e.thg || 0; } iceCum.push(a); evCum.push(b); }
+    const iceCum = [], evCum = []; let a = transferOf('leon'), b = transferOf('tavascan');
+    for (let m = 0; m <= 36; m++) { if (m > 0) { a += iceM; b += evM; if (m % 12 === 0) b -= thgCar(); } iceCum.push(a); evCum.push(b); }
     return { l100, ip, iceFuelY, kwhY, evEnergyY, iceCum, evCum, grid, pv, pub, fs, apAS,
-      blocks: { ice: { Leasing: i.rate * 36, Energie: iceFuelY * 3, Versicherung: ins * 3, Steuer: tax * 3, 'Räder': wheels * 3, Sonstiges: oth * 3, 'Überführung': 0, 'THG-Prämie': 0 },
-                ev: { Leasing: e.rate * 36, Energie: evEnergyY * 3, Versicherung: e.ins * 3, Steuer: e.tax * 3, 'Räder': 0, Sonstiges: 0, 'Überführung': +e.transfer || 0, 'THG-Prämie': -(+e.thg || 0) * 3 } } };
+      blocks: { ice: { Leasing: i.rate * 36, Energie: iceFuelY * 3, Versicherung: ins * 3, Steuer: tax * 3, 'Räder': wheels * 3, Sonstiges: oth * 3, 'Überführung': transferOf('leon'), 'THG-Prämie': 0 },
+                ev: { Leasing: e.rate * 36, Energie: evEnergyY * 3, Versicherung: e.ins * 3, Steuer: e.tax * 3, 'Räder': 0, Sonstiges: 0, 'Überführung': transferOf('tavascan'), 'THG-Prämie': -thgCar() * 3 || 0 } }, thgInAmort: thgInAmort() };
   }
 
   /* Kosten & Ersparnisse */
@@ -1055,7 +1099,7 @@ export function createCalc(S) {
     const fuelLog = S.fuel.filter(x => x.d >= from && x.d <= to), fuelIst = fuelLog.reduce((a, b) => a + (+b.e || 0), 0);
     const fuelEst = i.km / 100 * (i.l100) * ip.v * days / 365;
     const leonLease = i.rate * months, leonFix = (i.ins + i.tax + i.other) * days / 365;
-    const r = carCalc(today), tavLease = e.rate * months, tavEnergy = r.evEnergyY * days / 365, tavFix = (e.ins + e.tax - (+e.thg || 0)) * days / 365;
+    const r = carCalc(today), tavLease = e.rate * months, tavEnergy = r.evEnergyY * days / 365, tavFix = (e.ins + e.tax - thgCar()) * days / 365;
     return { m, as, wp, direct, battVal: m.battVal, feedVal, sav: m.sav, cost, boni, net: cost - boni, noPV: cost - boni + (m.sav || 0), days, months,
       mob: { leonLease, fuel: fuelLog.length ? fuelIst : fuelEst, fuelIsIst: fuelLog.length > 0, fuelN: fuelLog.length, leonFix, leon: leonLease + (fuelLog.length ? fuelIst : fuelEst) + leonFix,
              tavLease, tavEnergy, tavFix, tav: tavLease + tavEnergy + tavFix } };
@@ -1637,7 +1681,7 @@ export function createCalc(S) {
     lastDataDay, firstDataDay, periodOf, periodKeys, currentPeriods, valueAt, periodCost, metrics, flow, ankerSeries, battery,
     pubTariff, pubTariffAt, pubNames, pubList, pubYearCost, pubEff, evHomeYear, dynTariff,
     amortTimeline, investTotal, amortPayoff, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
-    fuelStats, fuelPrice, icePrice, carCalc, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
+    fuelStats, fuelPrice, icePrice, carCalc, transferOf, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
     paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
     W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
     ausbauCosts: p => ausbauCosts(p ?? S.ausbau, S.invest, S.offers || []),

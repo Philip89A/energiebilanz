@@ -893,3 +893,24 @@
 - Erfassen: Der alte Zähler wird auch ausgeblendet, wenn sein Endstand und der Anfangsstand des neuen Zählers auf denselben
   Tag fallen (üblich beim Zählertausch). Bisher blieb er in der Auswahl.
 
+## v0.65.3 – THG-Prämie zählt nur einmal
+- Ist die THG-Prämie in der Amortisation eingeschaltet (Gesamtentscheidung E-Auto + Speicher + Wallbox), zählt sie im
+  Auto-Vergleich Tavascan gegen Leon und in den Mobilitätskosten nicht mehr. Ausgeschaltet zählt sie wie bisher im
+  Auto-Vergleich. Hinweise auf beiden Seiten.
+
+## v0.66 – Auto-Wechsel in der Amortisation
+- Neuer Schalter unter Amortisation → Annahmen: „Auto-Wechsel Leon → Tavascan einrechnen“ (standardmäßig aus). Für die
+  36 Monate Leasing ab Übergabe zählt je Monat die Differenz Kosten Leon (Gegenrechnung wie im Auto-Vergleich) minus Kosten
+  Tavascan (Rate, Laden, Versicherung/Steuer, einmalige Ausgaben aus dem Fahrzeugbuch wie die Überführung).
+- Laden gemessen, sobald ein Monat abgeschlossen ist: Wallbox-kWh laut Anker ohne Fremdladungen zum Arbeitspreis, öffentlich
+  laut Ladebuch; sonst Modell. Solarstrom fürs Auto steckt bereits in der PV-Ersparnis.
+- Im Zeitraum zählt die Wallbox-Ersparnis gegenüber öffentlichem Laden nicht extra (steckt in den Tavascan-Kosten),
+  Fremdladungen weiter; nach den 36 Monaten wieder das bisherige Modell.
+- Grafik: zusätzliche Linie „Ersparnis ohne Auto-Wechsel“; Break-even zeigt den Wert ohne Auto-Wechsel zum Vergleich.
+- Überführung: Gegenrechnung ist ein Nachfolger-Verbrenner (das Leasing des Leon endete ohnehin) – mit Überführung, Standard
+  aus dem Fahrzeugbuch (Leon 999,02 €), Feld „Überführung Nachfolger €“. Beim Tavascan zählt die Überführung aus dem
+  Fahrzeugbuch, wenn das Feld leer ist. Gilt auch im Auto-Vergleich (dort zählten beide Überführungen bisher nicht bzw. nur
+  das leere Feld).
+- Enthält auch v0.65.3 (THG-Prämie zählt nur einmal), das im letzten Merge fehlte.
+- Tests: `tests/v66.test.mjs`, `scripts/v66-check.mjs`.
+

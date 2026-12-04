@@ -42,3 +42,13 @@ test('v0.65.2: Zählertausch am selben Tag (Endstand alt = Anfangsstand neu) ble
     { meter_id: 'as_neu', day: '2025-09-25', value: 0 }, { meter_id: 'as_neu', day: '2026-12-02', value: 1960 }, { meter_id: 'wp', day: '2025-01-17', value: 1 }, { meter_id: 'wp', day: '2026-12-02', value: 2 }] };
   assert.deepEqual(createCalc(stateFromDb(d2)).activeMeters().map(m => m.id), ['as_neu', 'wp', 'as_feed']);
 });
+
+test('v0.65.3: THG-Prämie zählt nur einmal – Amortisation an, dann nicht im Auto-Vergleich', () => {
+  const mk = on => createCalc(stateFromDb({ ...db, tariffs: [{ id: 't', grp: 'as', name: 'x', valid_from: '2025-01-01', ap_ct: 33, gp_eur_year: 100 }],
+    settings: { data: { amort: { years: 5, thg: on, feedin: 0 }, cars: { ice: { km: 10000, l100: 6.7, price: 1.75, rate: 371, months: 36 }, ev: { start: '2026-12-04', thg: 230, km: 10000, kwh100: 18, loss: 10, shHome: 85, shPV: 15, rate: 413, ins: 0, tax: 0, pricePublic: 0.49 } } } } }));
+  const on = mk(true).carCalc('2026-12-04'), off = mk(false).carCalc('2026-12-04');
+  assert.equal(on.blocks.ev['THG-Prämie'], 0); assert.equal(on.thgInAmort, true);
+  assert.equal(off.blocks.ev['THG-Prämie'], -690); assert.equal(off.thgInAmort, false);
+  assert.ok(Math.abs(on.evCum[36] - off.evCum[36] - 690) < 1e-9);
+  assert.equal(mk(true).amortTimeline().thgYear, 230); assert.equal(mk(false).amortTimeline().thgYear, 0);
+});
