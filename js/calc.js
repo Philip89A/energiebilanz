@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.65.1';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.1';
+import { hpSum } from './hp.js?v=0.65.2';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.65.2';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -927,11 +927,11 @@ export function createCalc(S) {
   }
 
   /* Fahrzeuge */
-  // v0.65: Auswahl für die Erfassung – abgelöste Zähler (ein anderer Zähler derselben Gruppe hat erst nach dessen letztem Stand
+  // v0.65: Auswahl für die Erfassung – abgelöste Zähler (ein anderer Zähler derselben Gruppe beginnt am oder nach dessen letztem Stand
   // begonnen) und den Leon ab Übergabe des Tavascan ausblenden
   function activeMeters() {
     const span = {}; for (const r of S.readings) { const o = span[r.m] = span[r.m] || { first: r.d, last: r.d }; if (r.d < o.first) o.first = r.d; if (r.d > o.last) o.last = r.d; }
-    return S.meters.filter(m => !S.meters.some(o => o.id !== m.id && o.group === m.group && span[o.id] && span[m.id] && span[o.id].first > span[m.id].last));
+    return S.meters.filter(m => !S.meters.some(o => o.id !== m.id && o.group === m.group && span[o.id] && span[m.id] && span[o.id].first >= span[m.id].last && span[o.id].last > span[m.id].last));   // Tauschtag: alter Endstand und neuer Anfangsstand am selben Tag
   }
   function activeCars(today) {
     const st = (S.cars.ev || {}).start; return st && today && today >= st ? ['tavascan'] : ['leon', 'tavascan'];

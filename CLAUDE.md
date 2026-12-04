@@ -201,6 +201,7 @@ Stack wie beim Miles-&-More-Tracker: **Supabase** (Postgres + Auth per **E-Mail 
    - ✅ v0.64: Spalte `investments.grp` (`docs/UPDATE_V64.sql`): Einträge gleicher Gruppe (Kauf, Verkauf, Erstattung, Rücksendekosten) verrechnet `amortPayoff` miteinander – netto ≤ 0 `settled` (↩ erledigt), netto > 0 ein Restposten `grp:<Name>`; gruppierte Erstattungen werden aus dem Guthaben-Topf genommen (stecken in `cumS`). `toDb.investment` sendet `grp` nur, wenn die Spalte geladen wurde; Tabellenspalte erst danach sichtbar. Prüfung: `v64-check`.
    - ✅ v0.65: Tank-, Lade- und Fahrzeugbuch je Zeile bearbeitbar (✎ → Bearbeitungszeile, `saveLogEdit` mit Kilometer-Plausibilität gegen `odoPoints`; Ladebuch-Notiz leerbar über `nClr`). Erfassen: `C.activeMeters()` blendet abgelöste Zähler aus (anderer Zähler derselben Gruppe beginnt nach deren letztem Stand), `C.activeCars(today)` den Leon ab `cars.ev.start`; Kachel „Tanken“ entfällt dann. Prüfung: `v65-check`.
    - ✅ v0.65.1: THG-Prognose in der Amortisation startet ab Januar des Folgejahres, wenn die Übergabe nach dem 15.11. liegt (UBA-Frist, `thgFirstK`).
+   - ✅ v0.65.2: `activeMeters` – Tauschtag zählt (neuer Zähler beginnt am oder nach dem letzten Stand des alten und hat danach weitere Stände).
 
 ## Mapping seed_state.json → Tabellen
 - `anker` {start, n, c:{ev, imp, n2h, s2h, s2b, bch, bdis, b2h, use, gen, feed, pv1..pv4}} → `anker_daily`

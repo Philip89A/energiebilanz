@@ -36,3 +36,9 @@ test('v0.65.1: THG-Prämie in der Amortisation erst ab Januar, wenn die Übergab
   assert.equal(late.thgK, '2027-01'); assert.equal(late.thgYear, 240);
   assert.equal(early.thgK, '2026-06');
 });
+
+test('v0.65.2: Zählertausch am selben Tag (Endstand alt = Anfangsstand neu) blendet den alten Zähler aus', () => {
+  const d2 = { ...db, meter_readings: [{ meter_id: 'as_alt', day: '2025-01-17', value: 100 }, { meter_id: 'as_alt', day: '2025-09-25', value: 300 },
+    { meter_id: 'as_neu', day: '2025-09-25', value: 0 }, { meter_id: 'as_neu', day: '2026-12-02', value: 1960 }, { meter_id: 'wp', day: '2025-01-17', value: 1 }, { meter_id: 'wp', day: '2026-12-02', value: 2 }] };
+  assert.deepEqual(createCalc(stateFromDb(d2)).activeMeters().map(m => m.id), ['as_neu', 'wp', 'as_feed']);
+});

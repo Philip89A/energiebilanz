@@ -889,3 +889,7 @@
   Januar des Folgejahres. Für das laufende Jahr ist dann kein Antrag mehr möglich (Frist beim Umweltbundesamt).
 - Test in `tests/v65.test.mjs`.
 
+## v0.65.2 – Zählertausch am selben Tag
+- Erfassen: Der alte Zähler wird auch ausgeblendet, wenn sein Endstand und der Anfangsstand des neuen Zählers auf denselben
+  Tag fallen (üblich beim Zählertausch). Bisher blieb er in der Auswahl.
+
