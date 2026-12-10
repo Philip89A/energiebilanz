@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.66.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.66.0';
+import { hpSum } from './hp.js?v=0.67.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.67.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -1001,6 +1001,21 @@ export function createCalc(S) {
       restDays, restKm, restPerDay: restDays > 0 ? (total - last.km) / restDays : null, restPerMonth: restDays > 0 ? (total - last.km) / restDays * 30.44 : null,
       share: last.km / total, timeShare: used / termDays };
   }
+  // v0.67: Leasing-km in einem Zeitraum (Start = Stand am Ende des Vortags, damit ein Monat volle Tage zählt); Ränder linear zwischen den Kilometerständen (est = mindestens ein Rand geschätzt)
+  function leaseKmIn(L, from, to) {
+    if (!L || !L.last || !from || !to) return null;
+    const a = from > L.start ? from : L.start, bFull = to < L.end ? to : L.end, b = bFull < L.last.d ? bFull : L.last.d;
+    if (a > bFull) return { none: 'out', from: a, to: bFull };
+    if (a > b) return { none: 'nodata', from: a, to: bFull };
+    const P = [{ day: 0, km: 0 }, ...L.pts], perDay = L.total / L.termDays;
+    const kmAt = day => { for (let i = 0; i < P.length - 1; i++) { const p = P[i], q = P[i + 1]; if (day >= p.day && day <= q.day) return q.day === p.day ? q.km : p.km + (q.km - p.km) * (day - p.day) / (q.day - p.day); } return P[P.length - 1].km; };
+    const exact = day => P.some(p => p.day === day);
+    const dayA = Math.max(0, diffDays(L.start, a) - 1), dayB = diffDays(L.start, b), dayEnd = diffDays(L.start, bFull), days = dayB - dayA;
+    const kmA = kmAt(dayA), kmB = kmAt(dayB), driven = kmB - kmA, budget = perDay * days, diff = driven - budget;
+    return { from: a, to: b, toFull: bFull, partial: b < bFull, days, dayA, dayB, dayEnd, kmA, kmB, driven, budget, diff,
+      rel: budget > 0 ? diff / budget : null, pace: days > 0 ? driven / days * 365 : null, perDay, est: !exact(dayA) || !exact(dayB),
+      pts: L.pts.filter(p => p.day > dayA && p.day < dayB) };
+  }
   function kmDaily(car) {
     const o = odoPoints(car), out = {};
     for (let i = 0; i < o.length - 1; i++) {
@@ -1680,7 +1695,7 @@ export function createCalc(S) {
     A, IMPORT_START, sumRange, last12, groupSeries, tariffAt, currentTariff, costs, last365Cost, feedValue, pvSavings,
     lastDataDay, firstDataDay, periodOf, periodKeys, currentPeriods, valueAt, periodCost, metrics, flow, ankerSeries, battery,
     pubTariff, pubTariffAt, pubNames, pubList, pubYearCost, pubEff, evHomeYear, dynTariff,
-    amortTimeline, investTotal, amortPayoff, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
+    amortTimeline, investTotal, amortPayoff, leaseKmIn, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
     fuelStats, fuelPrice, icePrice, carCalc, transferOf, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
     paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
     W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
