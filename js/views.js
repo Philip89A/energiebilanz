@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.66.0';
-import { parseNum } from './queue.js?v=0.66.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.66.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.66.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.66.0';
-import { explainAll } from './explain.js?v=0.66.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.66.0';
-import { fetchGridPrice } from './gridprice.js?v=0.66.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.66.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.67.0';
+import { parseNum } from './queue.js?v=0.67.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.67.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.67.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.67.0';
+import { explainAll } from './explain.js?v=0.67.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.67.0';
+import { fetchGridPrice } from './gridprice.js?v=0.67.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.67.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1673,6 +1673,7 @@ function renderLease(){
   if(!(L.ctMore>0)) fl.push(flag("Mehr- und Minderkilometer-Satz fehlen noch (Vertragsdaten) – die Prognose zeigt dann auch Euro.",true));
   $("lk-flags").innerHTML=fl.join("");
   const km=v=>`${nf(Math.round(v))} km`, sg=v=>(v>=0?"+":"−")+nf(Math.abs(Math.round(v)));
+  const PS=periodSel(); if(!PS.all&&L.last) return renderLeaseWin(L,PS,km,sg);
   if(L.last){
     const ahead=L.diff>0, endTxt=L.over==null?"–":(L.over>=0?`${km(L.over)} über dem Budget`:`${km(-L.over)} unter dem Budget`);
     $("lk-kpis").innerHTML=
@@ -1693,6 +1694,29 @@ function renderLease(){
   chart("lk-chart",{type:"line",data:{datasets:ds},options:{parsing:true,plugins:{ebTotals:false,tooltip:{mode:"nearest",intersect:false,callbacks:{title:c=>dde(addDaysV(L.start,Math.round(c[0].parsed.x))),label:c=>`${c.dataset.label}: ${km(c.parsed.y)}`}},
     legend:{labels:{filter:i=>i.text!=="Freigrenze unten"}}},
     scales:{x:{type:"linear",min:0,max:T,ticks:{stepSize:T/(L.months/3),callback:v=>lbl(v)}},y:{beginAtZero:true,title:{display:true,text:"km seit Übernahme"}}}}});
+}
+// v0.67: Leasing-km im gewählten Zeitraum (Kennzahlen, Grafik ab 0 am Zeitraumanfang); Prognose und Gesamtstand bleiben vertragsbezogen
+function renderLeaseWin(L,PS,km,sg){
+  const W=C.leaseKmIn(L,PS.P.from,PS.P.to), WC=PS.Cp?C.leaseKmIn(L,PS.Cp.from,PS.Cp.to):null;
+  const endTxt=L.over==null?"":` · Prognose Rückgabe ${dde(L.end)}: ${L.over>=0?`${km(L.over)} über`:`${km(-L.over)} unter`} dem Budget${L.eurEnd?`, ${L.eurEnd>0?"Nachzahlung":"Erstattung"} ca. ${eur(Math.abs(L.eurEnd))}`:""}`;
+  const tot=`<p class="note">Seit Übernahme: <b>${km(L.last.km)}</b>, ${sg(L.diff)} km zum Budget (Stand ${dde(L.last.d)})${endTxt}.</p>`;
+  if(!W||W.none){
+    $("lk-flags").innerHTML+=flag(W&&W.none==="out"?"Der gewählte Zeitraum liegt außerhalb der Leasinglaufzeit.":"Für den gewählten Zeitraum gibt es noch keinen Kilometerstand.",true);
+    $("lk-kpis").innerHTML=""; $("lk-note").innerHTML=tot; chart("lk-chart",{type:"line",data:{datasets:[]}}); return;
+  }
+  const ap=W.est?"≈ ":"", ahead=W.diff>0, cmp=(f)=>WC&&!WC.none?`<br>Vergleich: ${f(WC)}`:"";
+  $("lk-kpis").innerHTML=
+     kpi(ap+km(W.driven),"Gefahren im Zeitraum",`${dde(W.from)} – ${dde(W.to)} · ${nf(W.days)} Tage${W.partial?" (bis zum letzten Kilometerstand)":""}${cmp(w=>`${w.est?"≈ ":""}${km(w.driven)}`)}`)
+    +kpi(km(W.budget),"Budget im Zeitraum",`${km(L.kmYear)} pro Jahr, anteilig${cmp(w=>km(w.budget))}`)
+    +kpi(`<span style="color:${ahead?"var(--warn)":"var(--ok)"}">${ap}${sg(W.diff)} km</span>`,ahead?"über dem Budget im Zeitraum":"unter dem Budget im Zeitraum",`${W.rel!=null?`${W.rel>=0?"+":"−"}${pct(Math.abs(W.rel),1)}`:""}${cmp(w=>`${sg(w.diff)} km`)}`)
+    +kpi(W.pace!=null?`${ap}${nf(Math.round(W.pace/100)*100)} km`:"–","Tempo pro Jahr im Zeitraum",`Vertrag ${km(L.kmYear)}${W.days<30?" · weniger als 30 Tage":""}${cmp(w=>w.pace!=null?`${nf(Math.round(w.pace/100)*100)} km`:"–")}`);
+  $("lk-note").innerHTML=tot+(W.est?`<p class="note">≈: Am Zeitraumrand liegt kein Kilometerstand, der Wert ist zwischen den beiden nächsten Einträgen linear geschätzt.</p>`:"");
+  const line=(lab,data,col,dash,extra={})=>({label:lab,data,borderColor:css(col),backgroundColor:css(col),borderDash:dash||[],pointRadius:0,borderWidth:1.8,tension:0,...extra});
+  const ds=[line("Budget im Zeitraum",[{x:W.dayA,y:0},{x:W.dayEnd,y:W.perDay*(W.dayEnd-W.dayA)}],"--ink",[6,4]),
+    line("Gefahren",[{x:W.dayA,y:0},...W.pts.map(p=>({x:p.day,y:p.km-W.kmA})),{x:W.dayB,y:W.driven}],"--batt",[],{pointRadius:3,borderWidth:2.5})];
+  const span=W.dayEnd-W.dayA, lbl=x=>{ const d=addDaysV(L.start,Math.round(x)); return span>92?monthLabel(d.slice(0,7)):dde(d); };
+  chart("lk-chart",{type:"line",data:{datasets:ds},options:{parsing:true,plugins:{ebTotals:false,tooltip:{mode:"nearest",intersect:false,callbacks:{title:c=>dde(addDaysV(L.start,Math.round(c[0].parsed.x))),label:c=>`${c.dataset.label}: ${km(c.parsed.y)}`}}},
+    scales:{x:{type:"linear",min:W.dayA,max:W.dayEnd,ticks:{maxTicksLimit:8,callback:v=>lbl(v)}},y:{beginAtZero:true,title:{display:true,text:"km im Zeitraum"}}}}});
 }
 const addDaysV=(d,n)=>iso(new Date(Date.parse(d+"T00:00:00Z")+n*864e5));
 function renderLog(){

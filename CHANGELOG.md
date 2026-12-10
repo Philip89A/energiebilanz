@@ -914,3 +914,13 @@
 - Enthält auch v0.65.3 (THG-Prämie zählt nur einmal), das im letzten Merge fehlte.
 - Tests: `tests/v66.test.mjs`, `scripts/v66-check.mjs`.
 
+
+## v0.67 – Leasing-Kilometer im gewählten Zeitraum
+- „Tanken & Laden“ → Leasing-Kilometer folgt jetzt dem Zeitraum oben (Jahr, Quartal, Monat, rollierend, frei). Kennzahlen:
+  gefahren im Zeitraum, Budget im Zeitraum (km pro Jahr anteilig), Abweichung in km und %, Tempo pro Jahr im Zeitraum;
+  mit Vergleichszeitraum als Unterzeile.
+- Der Zeitraum beginnt mit dem Kilometerstand am Ende des Vortags (ein Monat zählt volle Tage). Liegt am Rand kein Stand,
+  wird zwischen den beiden nächsten linear geschätzt und mit „≈“ markiert. Laufende Zeiträume enden beim letzten Stand.
+- Grafik als Ausschnitt mit y-Achse ab 0 am Zeitraumanfang. Gesamtstand seit Übernahme und Prognose zur Rückgabe bleiben
+  als Zeile darunter, weil sie den ganzen Vertrag betreffen. „Gesamter Zeitraum“ zeigt alles wie bisher.
+- Tests: `tests/v67.test.mjs`, `scripts/v67-check.mjs`.
