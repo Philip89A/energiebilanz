@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.67.0';
-import { parseNum } from './queue.js?v=0.67.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.67.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.67.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.67.0';
-import { explainAll } from './explain.js?v=0.67.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.67.0';
-import { fetchGridPrice } from './gridprice.js?v=0.67.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.67.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.68.0';
+import { parseNum } from './queue.js?v=0.68.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.68.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.68.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.68.0';
+import { explainAll } from './explain.js?v=0.68.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.68.0';
+import { fetchGridPrice } from './gridprice.js?v=0.68.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.68.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1718,6 +1718,59 @@ function renderLeaseWin(L,PS,km,sg){
   chart("lk-chart",{type:"line",data:{datasets:ds},options:{parsing:true,plugins:{ebTotals:false,tooltip:{mode:"nearest",intersect:false,callbacks:{title:c=>dde(addDaysV(L.start,Math.round(c[0].parsed.x))),label:c=>`${c.dataset.label}: ${km(c.parsed.y)}`}}},
     scales:{x:{type:"linear",min:W.dayA,max:W.dayEnd,ticks:{maxTicksLimit:8,callback:v=>lbl(v)}},y:{beginAtZero:true,title:{display:true,text:"km im Zeitraum"}}}}});
 }
+// v0.68: Akkustand (Ladebuch) prüfen und anzeigen
+function socIn(a,b){
+  const t=x=>String(x??"").trim(), f=t(a), z=t(b);
+  if(!f&&!z) return {v:{}};
+  const sf=f?parseNum(f):null, st=z?parseNum(z):null;
+  if([sf,st].some(v=>v!=null&&!(v>=0&&v<=100))) return {err:"Akkustand bitte in Prozent zwischen 0 und 100."};
+  if(sf!=null&&st!=null&&!(st>sf)) return {err:"Akku nachher muss höher sein als vorher."};
+  return {v:{sf,st}};
+}
+const socTxt=x=>x.sf!=null||x.st!=null?`${x.sf!=null?nf(x.sf):"?"} → ${x.st!=null?nf(x.st):"?"}`:"–";
+// v0.68: Verbrauch Tavascan – Abschnitte, Temperatur, Kalendermonate, Abgleich mit dem Modell
+function renderEvCons(){
+  const e=S.cars.ev=S.cars.ev||{}, M=C.evConsumption(), mod=+e.kwh100||18, modLoss=+e.loss||0, f1=v=>v==null?"–":`${nf(v,1)} kWh`;
+  const fl=[], ok=M.segs.filter(g=>!g.out), est=ok.filter(g=>g.est).length;
+  if(!ok.length) fl.push(flag("Für den Verbrauch braucht es mindestens zwei Ladungen mit Kilometerstand (Ladebuch oder Schnellerfassung).",true));
+  if(est) fl.push(flag(`${nf(est)} von ${nf(ok.length)} Abschnitten geschätzt (≈): Akkustand vorher und nachher aus der Cupra-App eintragen, dann rechnet die App genau.`,true));
+  if(M.segs.some(g=>g.out)) fl.push(flag("Mindestens ein Abschnitt ist unplausibel (unter 5 oder über 60 kWh/100 km) und zählt nicht – Kilometerstand oder Akkustand prüfen.",false));
+  if(ok.length&&!M.fit) fl.push(flag(`Temperaturkurve noch nicht berechnet: ${M.fitWhy}. Bis dahin zählen für das Jahresmittel nur Monate mit mindestens ${nf(M.minMonthKm)} km Messung.`,true));
+  if(M.year100!=null&&Math.abs(M.year100/mod-1)>0.1) fl.push(flag(`Gemessenes Jahresmittel ${f1(M.year100)}/100 km weicht ${pct(Math.abs(M.year100/mod-1))} vom Modell (${f1(mod)}) ab.${e.useMeasured?"":" Unten „Modell aus Messung“ einschalten oder den Wert im Auto-Vergleich anpassen."}`,false));
+  $("ec-flags").innerHTML=fl.join("");
+  const dev=v=>v==null?"":` · ${v>=mod?"+":"−"}${pct(Math.abs(v/mod-1))} zum Modell`;
+  const K=(o,l,extra="")=>kpi(o?f1(o.c100):"–",l,o?`${nf(Math.round(o.km))} km${dev(o.c100)}${extra}`:"noch keine Messung");
+  $("ec-kpis").innerHTML=K(M.last30,"Letzte 30 Tage · je 100 km")+K(M.winter,"Winter (Nov–Feb)")+K(M.summer,"Sommer (Mai–Aug)")
+    +kpi(f1(M.year100),"Jahresmittel je 100 km",M.year100!=null?`aus ${M.fit?"Monaten und Temperaturkurve":"gemessenen Monaten"}${dev(M.year100)}`:`Modell ${f1(mod)} · ${M.fit?"Monatstemperaturen fehlen":"Kurve oder 12 Monate nötig"}`)
+    +kpi(M.lossAvg!=null?pct(M.lossAvg,1):"–","Ladeverlust",`${nf(M.lossN)} Ladung${M.lossN===1?"":"en"} mit Akkustand · Modell ${nf(modLoss)} %${M.lossN&&M.lossN<3?" · ab 3 im Modell nutzbar":""}`);
+  // Grafik Temperatur
+  const pt=g=>({x:+g.t.toFixed(1),y:+g.c100.toFixed(1),g});
+  const ds=[{type:"scatter",label:"gemessen",data:ok.filter(g=>g.t!=null&&!g.est).map(pt),backgroundColor:css("--batt"),borderColor:css("--batt"),pointRadius:5},
+    {type:"scatter",label:"geschätzt (≈)",data:ok.filter(g=>g.t!=null&&g.est).map(pt),backgroundColor:"transparent",borderColor:css("--batt"),pointRadius:5,borderWidth:1.5}];
+  const tx=ok.filter(g=>g.t!=null).map(g=>g.t), lo=Math.min(-5,...tx)-1, hi=Math.max(25,...tx)+1;
+  if(M.fit) ds.push({type:"line",label:"Temperaturkurve",data:[lo,Math.min(hi,M.fit.heat),M.fit.heat,hi].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b).map(t=>({x:t,y:M.fit.a+M.fit.b*Math.max(0,M.fit.heat-t)})),borderColor:css("--ink"),pointRadius:0,borderWidth:1.8});
+  ds.push({type:"line",label:`Modell ${nf(mod,1)}`,data:[{x:lo,y:mod},{x:hi,y:mod}],borderColor:css("--muted"),borderDash:[6,4],pointRadius:0,borderWidth:1.5});
+  chart("ec-temp",{type:"scatter",data:{datasets:ds},options:{plugins:{ebTotals:false,tooltip:{callbacks:{label:c=>{ const g=c.raw.g; return g?`${dde(g.from)} – ${dde(g.to)}: ${nf(g.c100,1)} kWh/100 km bei ${nf(g.t,1)} °C (${nf(g.km)} km)${g.est?" ≈":""}`:`${c.dataset.label}: ${nf(c.parsed.y,1)} kWh/100 km`; }}}},
+    scales:{x:{type:"linear",min:lo,max:hi,title:{display:true,text:"Ø Außentemperatur im Abschnitt °C"}},y:{beginAtZero:true,title:{display:true,text:"kWh/100 km (im Akku)"}}}}});
+  // Grafik Monate
+  chart("ec-month",{type:"bar",data:{labels:MON,datasets:[
+    {type:"bar",label:"gemessen",data:M.months.map(m=>m.c100==null?null:+m.c100.toFixed(1)),backgroundColor:css("--batt")},
+    {type:"line",label:"angesetzt (Messung/Kurve)",data:M.months.map(m=>m.val==null?null:+m.val.toFixed(1)),borderColor:css("--ink"),backgroundColor:css("--ink"),pointRadius:3,borderWidth:1.8,spanGaps:false},
+    {type:"line",label:`Modell ${nf(mod,1)}`,data:M.months.map(()=>mod),borderColor:css("--muted"),borderDash:[6,4],pointRadius:0,borderWidth:1.5}]},
+    options:{plugins:{ebTotals:false,tooltip:{callbacks:{label:c=>`${c.dataset.label}: ${c.parsed.y==null?"–":nf(c.parsed.y,1)} kWh/100 km`}}},scales:{y:{beginAtZero:true,title:{display:true,text:"kWh/100 km"}}}}});
+  $("ec-months").innerHTML=`<thead><tr><th class="l">Monat</th><th>gefahren</th><th>gemessen kWh/100 km</th><th>Ø Temperatur</th><th>Temperaturkurve</th><th>angesetzt</th></tr></thead><tbody>${
+    M.months.map(m=>`<tr><td class="l">${MON[m.m-1]}</td><td>${m.km?`${nf(Math.round(m.km))} km`:"–"}</td><td>${m.c100!=null?nf(m.c100,1):"–"}</td><td>${m.normT!=null?`${nf(m.normT,1)} °C`:"–"}</td><td>${m.fitV!=null?nf(m.fitV,1):"–"}</td><td>${m.val!=null?`${nf(m.val,1)} <span class="note">${m.src}</span>`:"–"}</td></tr>`).join("")}</tbody>`;
+  $("ec-mnote").innerHTML=`<p class="note">Kilometer und kWh eines Abschnitts sind gleichmäßig auf seine Tage verteilt. „Angesetzt“ = Messung ab ${nf(M.minMonthKm)} km im Monat, sonst Temperaturkurve mit der mittleren Monatstemperatur aus den Wetterdaten${M.fit?` (Kurve: ${nf(M.fit.a,1)} kWh + ${nf(M.fit.b,2)} kWh je Grad unter ${M.fit.heat} °C, ${nf(M.fit.n)} Abschnitte, ${nf(M.fit.tMin,1)} bis ${nf(M.fit.tMax,1)} °C)`:""}. Jahresmittel erst, wenn alle zwölf Monate einen Wert haben.</p>`;
+  $("ec-segs").innerHTML=M.segs.length?`<thead><tr><th class="l">Abschnitt</th><th>km</th><th>kWh im Akku</th><th>kWh/100 km</th><th>Ø °C</th><th class="l"></th></tr></thead><tbody>${
+    [...M.segs].reverse().map(g=>`<tr><td class="l">${dde(g.from)} – ${dde(g.to)}</td><td>${nf(g.km)}</td><td>${g.est?"≈ ":""}${nf(g.kwh,1)}</td><td>${g.est?"≈ ":""}${nf(g.c100,1)}</td><td>${g.t!=null?nf(g.t,1):"–"}</td><td class="l">${g.out?"unplausibel, zählt nicht":g.est?"geschätzt":""}</td></tr>`).join("")}</tbody>`:"";
+  $("ec-loss").innerHTML=M.losses.length?`<thead><tr><th>Datum</th><th class="l">Ort</th><th>geladen</th><th>im Akku</th><th>Ladeverlust</th></tr></thead><tbody>${
+    [...M.losses].reverse().map(x=>`<tr><td>${dde(x.d)}</td><td class="l">${esc(x.o||"")}</td><td>${nf(x.kwh,1)} kWh</td><td>${nf(x.bat,1)} kWh</td><td>${pct(x.loss,1)}</td></tr>`).join("")}</tbody>`:"";
+  const cfg=$("ec-cfg");
+  cfg.innerHTML=`<label class="f">Netto-Kapazität Akku kWh<input type="number" step="0.1" min="10" id="ec-cap" value="${esc(e.capNet??"")}" placeholder="77"></label>
+    <label class="f check"><input type="checkbox" id="ec-use" ${e.useMeasured?"checked":""} ${M.model?"":"disabled"}> Modell aus Messung verwenden (Auto-Vergleich, Amortisation, Wallbox)${M.model?` – ${f1(M.model.kwh100)}/100 km, Ladeverlust ${M.model.loss!=null?`${nf(M.model.loss,1)} %`:`${nf(modLoss)} % (Einstellung)`}`:" – erst wenn das Jahresmittel steht"}</label>`;
+  $("ec-cap").addEventListener("change",ev=>{ const v=ev.target.value; if(v==="") delete e.capNet; else if(+v>=10) e.capNet=+v; persist(); refreshCalc(); rerender(); });
+  $("ec-use").addEventListener("change",ev=>{ e.useMeasured=ev.target.checked; persist(); refreshCalc(); rerender(); });
+}
 const addDaysV=(d,n)=>iso(new Date(Date.parse(d+"T00:00:00Z")+n*864e5));
 function renderLog(){
   if(!$("cl-cat").options.length) $("cl-cat").innerHTML=CAR_CATS.map(c=>`<option>${c}</option>`).join("");
@@ -1735,8 +1788,8 @@ function renderLog(){
   $("fu-tbl").innerHTML = fr.length? `<thead><tr><th>Datum</th><th>km</th><th>Liter</th><th>Betrag</th><th>€/l</th><th class="l">Sorte</th><th>voll</th><th>l/100 km</th><th></th></tr></thead><tbody>${
     fr.map(x=>{ if(isLE("fuel",x.i)) return fuelEditRow(x); const iv=ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l,2)}</td><td>${eur(x.e,2)}</td><td>${nf(x.e/x.l,3)}</td><td class="l">${esc(x.s)}</td><td>${x.full?"ja":"nein"}</td><td>${iv?nf(iv.l100,2):""}</td><td style="white-space:nowrap">${leBtn("fuel",x.i)}<button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`;}).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Noch keine Tankvorgänge. Der erste Eintrag mit „voll getankt“ ist der Startpunkt für die Verbrauchsrechnung.</td></tr></tbody>`;
   const cr=S.charges.map((x,i)=>({...x,i})).sort((a,b)=>b.d.localeCompare(a.d));
-  $("ch-tbl").innerHTML = cr.length? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
-    cr.map(x=>isLE("charge",x.i)?chargeEditRow(x):`<tr><td>${dde(x.d)}</td><td>${x.km?nf(x.km):"–"}</td><td>${nf(x.k,1)}</td><td>${eur(x.e,2)}</td><td>${x.k?nf(x.e/x.k,3):"–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Ladevorgänge erfassen, sobald der Tavascan da ist. Laden zu Hause kommt später aus Wallbox- oder Zählerdaten.</td></tr></tbody>`;
+  $("ch-tbl").innerHTML = cr.length? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th>Akku %</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
+    cr.map(x=>isLE("charge",x.i)?chargeEditRow(x):`<tr><td>${dde(x.d)}</td><td>${x.km?nf(x.km):"–"}</td><td>${nf(x.k,1)}</td><td>${eur(x.e,2)}</td><td>${x.k?nf(x.e/x.k,3):"–"}</td><td>${socTxt(x)}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>` : `<tbody><tr><td class="l" style="color:var(--muted)">Ladevorgänge erfassen, sobald der Tavascan da ist. Laden zu Hause kommt später aus Wallbox- oder Zählerdaten.</td></tr></tbody>`;
 }
 
 /* ---------- Daten ---------- */
@@ -1796,7 +1849,7 @@ function rerender(first=false){
   try{ renderPeriodBar(); }catch(err){ console.error(err); }
   try{
     ({ "p-quick":renderQuick, "p-overview":()=>{ renderOverview(); renderOvWeather(); renderOvCo2(); }, "p-fin":renderFinance, "p-pv":()=>{ renderPV(); renderWxPv(); renderStages(); renderPvForecast(); }, "p-batt":()=>renderBattery(first), "p-meter":()=>{ renderMeters(); renderDevices(); renderHouseDay(); renderPowerDay(); renderPrograms(); renderWater(); }, "p-hp":()=>{ renderWpCompare(); renderHp(); renderHpDay(); renderWxWp(); renderClimate(); }, "p-rel":renderRelations, "p-co2":renderCo2, "p-cost":()=>{ renderCosts(); renderEvHome(); }, "p-tarif":renderTarif,
-       "p-amort":()=>renderAmort(first), "p-dyn":renderDyn, "p-ausbau":renderAusbau, "p-car":()=>renderCar(first), "p-log":()=>{ renderLease(); renderLog(); }, "p-data":()=>{ renderData(); renderWxData(); renderHpImport(); renderDevImport(); renderClimImport(); } })[current]();
+       "p-amort":()=>renderAmort(first), "p-dyn":renderDyn, "p-ausbau":renderAusbau, "p-car":()=>renderCar(first), "p-log":()=>{ renderLease(); renderEvCons(); renderLog(); }, "p-data":()=>{ renderData(); renderWxData(); renderHpImport(); renderDevImport(); renderClimImport(); } })[current]();
   }catch(err){ console.error(err); $("main").insertAdjacentHTML("afterbegin",flag("Fehler bei der Berechnung: "+esc(err.message))); }
   afterRender();
 }
@@ -1901,7 +1954,7 @@ function fuelEditRow(x) {
     <td class="l">${leSel("s", ["Super E10", "Super E5", "Super Plus", "Diesel"], x.s)}</td><td><input type="checkbox" data-le="full" ${x.full ? "checked" : ""} aria-label="voll getankt"></td><td colspan="2" style="white-space:nowrap">${leActs}</td></tr>`;
 }
 function chargeEditRow(x) {
-  return `<tr class="le-row"><td>${leIn("d", x.d, 140, "date")}</td><td>${leIn("km", x.km)}</td><td>${leIn("k", x.k, 70)}</td><td>${leIn("e", x.e)}</td><td></td>
+  return `<tr class="le-row"><td>${leIn("d", x.d, 140, "date")}</td><td>${leIn("km", x.km)}</td><td>${leIn("k", x.k, 70)}</td><td>${leIn("e", x.e)}</td><td></td><td style="white-space:nowrap">${leIn("sf", x.sf ?? "", 50)} → ${leIn("st", x.st ?? "", 50)}</td>
     <td class="l">${leSel("o", ["zu Hause", "öffentlich AC", "öffentlich DC", "Arbeitgeber", "Sonstiges"], x.o)}<br><input type="text" data-le="n" maxlength="500" value="${esc(x.n || "")}" placeholder="Kommentar" style="width:180px;margin-top:4px">
     <br><label class="check" style="margin-top:4px"><input type="checkbox" data-le="g" ${x.g ? "checked" : ""}> Fremdladung</label></td><td style="white-space:nowrap">${leActs}</td></tr>`;
 }
@@ -1924,7 +1977,8 @@ function saveLogEdit() {
     if (!(k > 0)) { alert("kWh angeben."); return; }
     if (e != null && !(e >= 0)) { alert("Betrag prüfen."); return; }
     if (o === "Sonstiges" && !note) { alert("Bei „Sonstiges“ bitte einen Kommentar angeben."); return; }
-    Object.assign(y, { k, e: e ?? 0, km: km > 0 ? km : null, o, n: note, nClr: true, g: !!v("g"), gk: true }); }
+    const sc = socIn(v("sf"), v("st")); if (sc.err) { alert(sc.err); return; }
+    Object.assign(y, { k, e: e ?? 0, km: km > 0 ? km : null, o, n: note, nClr: true, g: !!v("g"), gk: true, sf: sc.v.sf ?? null, st: sc.v.st ?? null }); }
   else { const km = n("km"), e = n("e");
     if (e != null && !isFinite(e)) { alert("Betrag prüfen."); return; }
     Object.assign(y, { car: v("car"), cat: v("cat"), km: km > 0 ? km : null, e: e ?? 0, note: String(v("note")).trim() }); }
@@ -2011,9 +2065,10 @@ function wireEditing(){
     S.fuel.push(x); ["fu-km","fu-l","fu-e"].forEach(i=>$(i).value=""); write("fuel",x); rerender(); });
   $("ch-add").addEventListener("click",()=>{ const x={d:$("ch-d").value,km:+$("ch-km").value||null,k:+$("ch-k").value,e:+$("ch-e").value,o:$("ch-o").value,n:$("ch-n").value.trim()};
     if(!x.d||!x.k){ alert("Datum und kWh angeben."); return; }
+    { const sc=socIn($("ch-sf").value,$("ch-st").value); if(sc.err){ alert(sc.err); return; } Object.assign(x,sc.v); }   // v0.68
     if($("ch-g").checked){ if(x.o!=="zu Hause"){ alert("Fremdladung gibt es nur an der Wallbox („zu Hause“)."); return; } x.g=true; x.km=null; }   // v0.58
     if(x.o==="Sonstiges"&&!x.n){ alert("Bei „Sonstiges“ bitte im Kommentar angeben, wo geladen wurde."); return; }
-    S.charges.push(x); ["ch-km","ch-k","ch-e","ch-n"].forEach(i=>$(i).value=""); $("ch-g").checked=false; write("charge",x); rerender(); });
+    S.charges.push(x); ["ch-km","ch-k","ch-e","ch-n","ch-sf","ch-st"].forEach(i=>$(i).value=""); $("ch-g").checked=false; write("charge",x); rerender(); });
   $("st-init").addEventListener("click",()=>{ if((S.stages||[]).length) return; S.stages=[{id:crypto.randomUUID(),name:"Bestand",from:A.dates[0],status:"live",kwp:+S.pv.kwp||null,capGross:+S.battery.capGross||null,maxW:800,note:""}]; persist(); rerender(); });
   $("st-add").addEventListener("click",()=>{ const l=(S.stages||[]).slice(-1)[0]||{}; (S.stages=S.stages||[]).push({id:crypto.randomUUID(),name:"Neue Stufe",from:"",status:"planned",kwp:l.kwp??null,capGross:l.capGross??null,maxW:l.maxW??null,note:""}); persist(); rerender(); });
   $("wt-create").addEventListener("click",()=>{ if(S.meters.some(m=>m.group==="water")) return;
@@ -2101,6 +2156,7 @@ function openQuick(kind) {
     const lastO = ([...S.charges].sort((a, b) => b.d.localeCompare(a.d))[0] || {}).o || "zu Hause";
     body = fld("Datum", `<input type="date" id="q-d" value="${today}">`) + fld("kWh", num("q-k", "z. B. 42,5"))
       + fld("Betrag in € (optional)", num("q-e")) + fld("Kilometerstand (optional)", num("q-km", "", "numeric"))
+      + fld("Akku vorher % (optional)", num("q-sf", "z. B. 35", "numeric")) + fld("Akku nachher % (optional)", num("q-st", "z. B. 80", "numeric"))
       + fld("Ort", `<select id="q-o">${["zu Hause", "öffentlich AC", "öffentlich DC", "Arbeitgeber", "Sonstiges"].map(x => `<option ${x === lastO ? "selected" : ""}>${x}</option>`).join("")}</select>`)
       + fld("Kommentar (bei „Sonstiges“ Pflicht)", `<input type="text" id="q-n" maxlength="500" placeholder="z. B. Hotel, Freunde">`, "wide")
       + `<label class="f check-row"><span><input type="checkbox" id="q-g"> Fremdladung (Gast an der Wallbox, Betrag = erhalten)</span></label>`;
@@ -2180,7 +2236,8 @@ async function saveQuick(kind) {
     const o = $("q-o").value, n = ($("q-n")?.value || "").trim();
     if (o === "Sonstiges" && !n) return err("Bei „Sonstiges“ bitte im Kommentar angeben, wo geladen wurde.");
     const g = !!$("q-g")?.checked; if (g && o !== "zu Hause") return err("Fremdladung gibt es nur an der Wallbox („zu Hause“).");
-    obj = { d, km: km > 0 && !g ? km : null, k, e: isFinite(e) ? e : 0, o, n, ...(g ? { g: true } : {}) }; S.charges.push(obj);
+    const sc = g ? { v: {} } : socIn($("q-sf")?.value, $("q-st")?.value); if (sc.err) return err(sc.err);
+    obj = { d, km: km > 0 && !g ? km : null, k, e: isFinite(e) ? e : 0, o, n, ...(g ? { g: true } : {}), ...sc.v }; S.charges.push(obj);
     label = g ? `Fremdladung ${nf(k, 1)} kWh` : `Ladevorgang ${nf(k, 1)} kWh`;
   } else if (kind === "odo") {
     const km = parseNum($("q-km").value), car = $("q-car").value;
@@ -2698,8 +2755,8 @@ function renderLogPeriod(PS) {
     fr.map(x => { if (isLE("fuel", x.i)) return fuelEditRow(x); const iv = ivMap.get(S.fuel[x.i]); return `<tr><td>${dde(x.d)}</td><td>${nf(x.km)}</td><td>${nf(x.l, 2)}</td><td>${eur(x.e, 2)}</td><td>${nf(x.e / x.l, 3)}</td><td class="l">${esc(x.s)}</td><td>${x.full ? "ja" : "nein"}</td><td>${iv ? nf(iv.l100, 2) : ""}</td><td style="white-space:nowrap">${leBtn("fuel",x.i)}<button class="x" data-del-fu="${x.i}" aria-label="Löschen">×</button></td></tr>`; }).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Keine Tankvorgänge im Zeitraum.</td></tr></tbody>`;
   const cr = S.charges.map((x, i) => ({ ...x, i })).filter(x => PS.inP(x.d)).sort((a, b) => b.d.localeCompare(a.d));
-  $("ch-tbl").innerHTML = cr.length ? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
-    cr.map(x => isLE("charge", x.i) ? chargeEditRow(x) : `<tr><td>${dde(x.d)}</td><td>${x.km ? nf(x.km) : "–"}</td><td>${nf(x.k, 1)}</td><td>${eur(x.e, 2)}</td><td>${x.k ? nf(x.e / x.k, 3) : "–"}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
+  $("ch-tbl").innerHTML = cr.length ? `<thead><tr><th>Datum</th><th>km</th><th>kWh</th><th>Betrag</th><th>€/kWh</th><th>Akku %</th><th class="l">Ort</th><th></th></tr></thead><tbody>${
+    cr.map(x => isLE("charge", x.i) ? chargeEditRow(x) : `<tr><td>${dde(x.d)}</td><td>${x.km ? nf(x.km) : "–"}</td><td>${nf(x.k, 1)}</td><td>${eur(x.e, 2)}</td><td>${x.k ? nf(x.e / x.k, 3) : "–"}</td><td>${socTxt(x)}</td><td class="l">${esc(x.o)}${x.g?" · <b>Fremdladung</b> (Betrag erhalten)":""}${x.n?`<br><span class="note">${esc(x.n)}</span>`:""}</td><td style="white-space:nowrap">${leBtn("charge",x.i)}<button class="x" data-del-ch="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Keine Ladevorgänge im Zeitraum.</td></tr></tbody>`;
 }
 function renderCarPeriodKpis(car, kd, items, PS) {
