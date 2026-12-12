@@ -170,3 +170,13 @@ Beide Skripte kann man gefahrlos mehrfach ausführen.
 3. **Geld → Amortisation → Investition**: In der neuen Spalte „Gruppe“ Kauf und zugehörigen Verkauf, Erstattung und
    Rücksendekosten mit demselben Namen versehen (z. B. „Smart Plugs“). „Was ist schon abbezahlt?“ zeigt die Gruppe dann als
    erledigt (↩) oder als Restposten.
+
+# Update v0.68 (Verbrauch Tavascan, Akkustand im Ladebuch)
+1. SQL Editor (https://supabase.com/dashboard/project/iweelkcxmqdycmotchxh/sql/new) → New query → Inhalt von
+   `docs/UPDATE_V68.sql` (https://raw.githubusercontent.com/Philip89A/energiebilanz/main/docs/UPDATE_V68.sql) → **Run**.
+   Kontrolle: `soc_from | smallint` und `soc_to | smallint`.
+2. Pull Request mergen, App neu laden (v0.68.0).
+3. Ab jetzt bei jeder Ladung Kilometerstand und Akkustand vorher/nachher (Cupra-App) eintragen – im Ladebuch, in der
+   Schnellerfassung oder nachträglich über ✎. **Tanken & Laden → Verbrauch Cupra Tavascan** zeigt Abschnitte,
+   Kalendermonate, Temperaturkurve (ab 10 K Spanne) und Ladeverlust. „Modell aus Messung“ ist erst wählbar, wenn das
+   Jahresmittel steht.

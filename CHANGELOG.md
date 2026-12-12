@@ -924,3 +924,17 @@
 - Grafik als Ausschnitt mit y-Achse ab 0 am Zeitraumanfang. Gesamtstand seit Übernahme und Prognose zur Rückgabe bleiben
   als Zeile darunter, weil sie den ganzen Vertrag betreffen. „Gesamter Zeitraum“ zeigt alles wie bisher.
 - Tests: `tests/v67.test.mjs`, `scripts/v67-check.mjs`.
+
+## v0.68 – Verbrauch Cupra Tavascan mit Saisonalität
+- Ladebuch, Schnellerfassung und Bearbeiten: Akkustand vorher und nachher in % (optional, neue Spalten
+  `charge_log.soc_from/soc_to`, `docs/UPDATE_V68.sql`). Prüfung 0–100 und nachher > vorher.
+- Neues Panel „Verbrauch Cupra Tavascan“ auf „Tanken & Laden“: Verbrauch je Abschnitt zwischen zwei Ladungen mit
+  Kilometerstand (Akkustand-Differenz × Netto-Kapazität, ohne Akkustand geschätzt mit ≈), Ladungen ohne Kilometerstand
+  fließen in den Abschnitt ein, unplausible Abschnitte (unter 5 oder über 60 kWh/100 km) zählen nicht.
+- Saisonalität: Kalendermonate (km und kWh tageweise verteilt) und Temperaturkurve aus den Wetterdaten
+  (Grundwert + Zuschlag je Grad unter 15 °C, erst ab 4 Abschnitten und 10 K Spanne). Monate ab 150 km zählen als Messung,
+  sonst Kurve mit Monats-Normaltemperatur; Jahresmittel erst, wenn alle zwölf Monate einen Wert haben.
+- Kennzahlen: letzte 30 Tage, Winter, Sommer, Jahresmittel, Ladeverlust (aus Ladungen mit Akkustand), je gegen das Modell.
+- Schalter „Modell aus Messung verwenden“ (standardmäßig aus, erst mit Jahresmittel): Auto-Vergleich, Amortisation und
+  Wallbox rechnen dann mit gemessenem Jahresverbrauch und (ab 3 Ladungen) gemessenem Ladeverlust. Feld Netto-Kapazität (77 kWh).
+- Tests: `tests/v68.test.mjs`, `scripts/v68-check.mjs`.
