@@ -188,3 +188,12 @@ Beide Skripte kann man gefahrlos mehrfach ausführen.
 2. Pull Request mergen, App neu laden (v0.70.0).
 3. Beim Kilometerstand des Tavascan (Schnellerfassung oder Fahrzeugbuch) optional „Akku %“ aus der Cupra-App eintragen.
    **Tanken & Laden → Verbrauch Cupra Tavascan** zeigt dann km je 1 % Akku, Reichweite 100 % und 80 → 10 %.
+
+# Update v0.71 (Ladedauer, Ladeverlust nach Leistung)
+1. SQL Editor (https://supabase.com/dashboard/project/iweelkcxmqdycmotchxh/sql/new) → New query → Inhalt von
+   `docs/UPDATE_V71.sql` (https://raw.githubusercontent.com/Philip89A/energiebilanz/main/docs/UPDATE_V71.sql) → **Run**.
+   Kontrolle: `duration_min | integer`.
+2. Pull Request mergen, App neu laden (v0.71.0).
+3. Beim Ladevorgang optional „Ladedauer“ eintragen (h:mm oder Minuten, aktive Ladezeit ohne Standzeit danach, z. B. aus der
+   Cupra-App „Aktuelle Ladedauer“). **Verbrauch Cupra Tavascan → Abschnitte und Ladeverluste** zeigt je Ladung Ø Leistung,
+   Außentemperatur und Unsicherheit sowie die Grafik Ladeverlust gegen Leistung.

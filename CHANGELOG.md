@@ -959,3 +959,10 @@
 - Neue Kennzahlen „je 1 % Akku“ und „Reichweite 100 %“ (mit 80 → 10 %, Winter, Sommer) – unabhängig von der Akku-Kapazität;
   Abschnittsliste mit Messpunkten, % Akku und km je %; Monatstabelle mit Reichweite 100 %.
 - Tests: `tests/v70.test.mjs`, `scripts/v70-check.mjs`.
+
+## v0.71 – Ladedauer, Ladeverlust nach Leistung und Temperatur
+- Ladebuch, Schnellerfassung und Bearbeiten: optional „Ladedauer“ (h:mm oder Minuten; neue Spalte
+  `charge_log.duration_min`, `docs/UPDATE_V71.sql`). Ladebuch zeigt Dauer und Ø Leistung.
+- „Ladeverlust je Ladung“: Akku-Bereich, Ø Leistung, Außentemperatur am Ladetag und Ablese-Unsicherheit (± aus ganzen
+  Prozent der Akkuanzeige); Grafik Ladeverlust gegen Ø Leistung, Farbe nach Temperatur; Kennzahl getrennt über/bis 7 kW.
+- Tests: `tests/v71.test.mjs`, `scripts/v71-check.mjs`.
