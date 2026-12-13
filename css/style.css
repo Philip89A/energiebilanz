@@ -69,6 +69,10 @@ details.more>summary .more-t::before{content:"▸ ";color:var(--muted)}
 details.more[open]>summary .more-t::before{content:"▾ "}
 details.more>summary .more-l{color:var(--muted);font-size:13px}
 details.more>:not(summary){margin-top:16px}
+/* v0.69: benannte Bereiche; Altfahrzeug optisch abgesetzt */
+details.fold-old{margin-top:32px;padding-top:16px;border-top:1px solid var(--line)}
+details.fold-old>summary{background:transparent;border-style:solid}
+details.fold-old>summary .more-t{color:var(--muted)}
 table .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px;vertical-align:middle}
 .grp{color:var(--muted);font-size:12px;font-weight:600}
 main{padding:28px clamp(16px,3vw,40px) 60px;max-width:1240px;width:100%}

@@ -3,25 +3,27 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.68.0';
-import { parseNum } from './queue.js?v=0.68.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.68.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.68.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.68.0';
-import { explainAll } from './explain.js?v=0.68.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.68.0';
-import { fetchGridPrice } from './gridprice.js?v=0.68.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.68.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.69.0';
+import { parseNum } from './queue.js?v=0.69.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.69.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.69.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.69.0';
+import { explainAll } from './explain.js?v=0.69.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.69.0';
+import { fetchGridPrice } from './gridprice.js?v=0.69.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.69.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
 const VIEW_KEY = 'eb_view_v1';
 const VIEW_DEFAULTS = { view: { mode: 'all', key: '', from: '', to: '', cmp: 'none', cfrom: '', cto: '' },
-  ui: { meterFilter: 'all', yoyGroup: 'wp', logCar: 'leon', logGran: 'month' } };
+  ui: { meterFilter: 'all', yoyGroup: 'wp', logCar: 'tavascan', logGran: 'month' } };
 function loadView() {
   let v = {};
   try { v = JSON.parse(localStorage.getItem(VIEW_KEY) || '{}'); } catch (e) { v = {}; }
-  return { view: { ...VIEW_DEFAULTS.view, ...(v.view || {}) }, ui: { ...VIEW_DEFAULTS.ui, ...(v.ui || {}) } };
+  const ui = { ...VIEW_DEFAULTS.ui, ...(v.ui || {}) };
+  if (!ui.log69) { ui.logCar = 'tavascan'; ui.log69 = true; }   // v0.69: Auswertung startet einmalig mit dem Tavascan
+  return { view: { ...VIEW_DEFAULTS.view, ...(v.view || {}) }, ui };
 }
 // Referenz: persist() speicherte alles. Hier: Ansicht je Gerät in localStorage, Parameter (battery, pv, amort, cars)
 // verzögert nach Supabase, Rechenmodell neu aufbauen. Einzelne Datensätze schreibt write()/remove().
@@ -231,7 +233,12 @@ function renderCarAnalytics(){
     +(lastC?`${lastP?";":" Gepunktet, gleitender Ø:"} Verbrauch ${nf(lastC.y,2)} l/100 km (letzte 3 Volltank-Intervalle${prevC!=null?`, davor ${nf(prevC,2)}${chg(lastC.y,prevC)}`:""})`:"")+(lastP||lastC?".":"");
   $("lg-fuel-note").innerHTML = fills.length ? `<p class="note">${nf(fills.length)} ${fills.length===1?"Tankvorgang":"Tankvorgänge"}${(()=>{ const k=fills.filter(x=>!x.full).length; return k?`, davon ${nf(k)} ${k===1?"Teilbetankung":"Teilbetankungen"} (hohler Punkt)`:""; })()}; Ø ${nf(avgP,3)} €/l im Zeitraum (nach Litern gewichtet, gestrichelt).${maTxt} Verbrauch nur zwischen zwei Volltankungen.</p>` : `<p class="note">Keine Tankvorgänge im Zeitraum.</p>`;
   // Fahrzeugbuch-Tabelle
-  const rows=S.carlog.map((x,i)=>({...x,i})).filter(x=>PS.inP(x.d)).sort((a,b)=>b.d.localeCompare(a.d));
+  const allRows=S.carlog.map((x,i)=>({...x,i})).filter(x=>PS.inP(x.d)).sort((a,b)=>b.d.localeCompare(a.d));
+  const clTbl=(rows,empty)=>rows.length ? `<thead><tr><th>Datum</th><th class="l">Fahrzeug</th><th class="l">Kategorie</th><th>km</th><th>Betrag</th><th class="l">Notiz</th><th></th></tr></thead><tbody>${
+    rows.map(x=>isLE("carlog",x.i)?carlogEditRow(x):`<tr><td>${dde(x.d)}</td><td class="l">${CARS[x.car]||x.car}</td><td class="l">${esc(x.cat)}</td><td>${x.km?nf(x.km):"–"}</td><td>${x.e?eur(x.e,2):"–"}</td><td class="l">${esc(x.note||"")}</td><td style="white-space:nowrap">${leBtn("carlog",x.i)}<button class="x" data-del-cl="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
+    : `<tbody><tr><td class="l" style="color:var(--muted)">${empty}</td></tr></tbody>`;   // v0.69: je Fahrzeug getrennt
+  $("cl-tbl-leon").innerHTML = clTbl(allRows.filter(x=>x.car==="leon"), "Keine Einträge zum Leon im Zeitraum.");
+  const rows=allRows.filter(x=>x.car!=="leon");
   $("cl-tbl").innerHTML = rows.length ? `<thead><tr><th>Datum</th><th class="l">Fahrzeug</th><th class="l">Kategorie</th><th>km</th><th>Betrag</th><th class="l">Notiz</th><th></th></tr></thead><tbody>${
     rows.map(x=>isLE("carlog",x.i)?carlogEditRow(x):`<tr><td>${dde(x.d)}</td><td class="l">${CARS[x.car]||x.car}</td><td class="l">${esc(x.cat)}</td><td>${x.km?nf(x.km):"–"}</td><td>${x.e?eur(x.e,2):"–"}</td><td class="l">${esc(x.note||"")}</td><td style="white-space:nowrap">${leBtn("carlog",x.i)}<button class="x" data-del-cl="${x.i}" aria-label="Löschen">×</button></td></tr>`).join("")}</tbody>`
     : `<tbody><tr><td class="l" style="color:var(--muted)">Noch keine Einträge. Hier landen Kilometerstände ohne Tanken, Versicherung, Steuer, Räderwechsel und alles Weitere mit Datum.</td></tr></tbody>`;
@@ -1777,12 +1784,11 @@ function renderLog(){
   renderCarAnalytics();
   const PS=periodSel();
   if(!PS.all){ renderLogPeriod(PS); return; }
-  const fs=fuelStats(), ch=S.charges.filter(x=>!x.g), kW=ch.reduce((a,b)=>a+(+b.k||0),0), cE=ch.reduce((a,b)=>a+(+b.e||0),0);
-  $("lg-kpis").innerHTML =
+  const fs=fuelStats(); renderLogKpis(PS);
+  $("lg-leon-kpis").innerHTML =
     kpi(fs.l100?nf(fs.l100,2)+" l":"–","Ø Verbrauch je 100 km",fs.intervals.length?`${fs.intervals.length} Volltank-Intervalle`:"Zwei Volltankungen nötig") +
     kpi(fs.avgPrice?nf(fs.avgPrice,3)+" €/l":"–","Ø Spritpreis, alle",(()=>{ const p=fuelPrice(20); return `${nf(fs.L,1)} l getankt${p.count?`, letzte ${p.count}: ${nf(p.price,3)} €/l`:""}`; })()) +
-    kpi(eur(fs.E,2),"Tankkosten gesamt",`${fs.n} Einträge`) +
-    kpi(kW?nf(cE/kW,2)+" €/kWh":"–","Ø Ladepreis",`${nf(kW,1)} kWh, ${eur(cE,2)}`);
+    kpi(eur(fs.E,2),"Tankkosten gesamt",`${fs.n} Einträge`);
   const ivMap = new Map(fs.intervals.map(iv=>[iv.to,iv]));
   const fr=S.fuel.map((x,i)=>({...x,i})).sort((a,b)=>b.d.localeCompare(a.d));
   $("fu-tbl").innerHTML = fr.length? `<thead><tr><th>Datum</th><th>km</th><th>Liter</th><th>Betrag</th><th>€/l</th><th class="l">Sorte</th><th>voll</th><th>l/100 km</th><th></th></tr></thead><tbody>${
@@ -1800,7 +1806,7 @@ let current="p-overview"; const rendered={};
 const NAV=[["","p-quick"],["","p-overview"],["Energie",["p-pv","p-batt","p-hp","p-meter"]],["Geld",["p-fin","p-cost","p-amort","|Planung","p-tarif","p-dyn","p-ausbau"]],
   ["Auswertung",["p-co2","p-rel"]],["Auto",["p-log","p-car"]],["⚙",["p-data"]]];
 // v0.48: je Seite ab diesem Block (Index der direkten Kinder) eingeklappt unter „Mehr anzeigen“; fehlt = nichts einklappen
-const MORE_FROM={"p-overview":5,"p-fin":4,"p-pv":4,"p-batt":4,"p-meter":7,"p-hp":4,"p-co2":5,"p-cost":4,"p-ausbau":4,"p-log":5,"p-data":6};
+const MORE_FROM={"p-overview":5,"p-fin":4,"p-pv":4,"p-batt":4,"p-meter":7,"p-hp":4,"p-co2":5,"p-cost":4,"p-ausbau":4,"p-data":6};
 const pageTitle=id=>document.getElementById(id).dataset.title, pageColor=id=>(PAGES.find(p=>p[0]===id)||[])[1]||"--muted";
 const navLink=(id,cls="")=>`<a href="#${id.slice(2)}" data-p="${id}"${cls?` class="${cls}"`:""}><span class="dot" style="background:var(${pageColor(id)})"></span>${pageTitle(id)}</a>`;
 function buildNav(){
@@ -1815,7 +1821,7 @@ function buildNav(){
   const closeAll=(except)=>document.querySelectorAll("details.dd[open],details.mnav[open]").forEach(d=>{ if(d!==except) d.open=false; });
   document.addEventListener("click",e=>{ const d=e.target.closest("details.dd,details.mnav"); if(e.target.closest("a[data-p]")) closeAll(); else closeAll(d); });
   document.addEventListener("keydown",e=>{ if(e.key==="Escape") closeAll(); });
-  buildMore();
+  buildMore(); buildFolds();
 }
 // v0.48: Details je Seite einklappen; offen/zu je Seite im Gerät merken; ?unfold öffnet alles (Prüfskripte)
 const UNFOLD=/[?&]unfold\b/.test(location.search);
@@ -1831,6 +1837,15 @@ function buildMore(){
       // im zugeklappten Teil gezeichnete Grafiken haben 0 Breite gemessen → beim Öffnen neu vermessen
       if(d.open) requestAnimationFrame(()=>Object.values(charts).forEach(c=>{ if(c?.canvas && d.contains(c.canvas)) c.resize(); })); });
   }
+}
+// v0.69: benannte, einklappbare Bereiche (details.fold[data-fold]); Zustand je Gerät, ?unfold öffnet alles
+function buildFolds(){
+  document.querySelectorAll("details.fold[data-fold]").forEach(d=>{
+    let open=UNFOLD; try{ if(!open) open=localStorage.getItem("eb_fold_"+d.dataset.fold)==="1"; }catch(e){ /* egal */ }
+    d.open=open;
+    d.addEventListener("toggle",()=>{ try{ localStorage.setItem("eb_fold_"+d.dataset.fold,d.open?"1":"0"); }catch(e){ /* egal */ }
+      if(d.open) requestAnimationFrame(()=>Object.values(charts).forEach(c=>{ if(c?.canvas && d.contains(c.canvas)) c.resize(); })); });
+  });
 }
 function updMore(d){
   const vis=[...d.children].filter(k=>k.tagName!=="SUMMARY"&&!k.hidden), titles=vis.map(k=>k.querySelector("h2")?.textContent.trim()).filter(Boolean);
@@ -2737,18 +2752,30 @@ function renderHp() {
     [...months].reverse().map(m => `<tr><td>${monthLabel(m.k)}${m.partial ? " <span class=\"pill\">bis " + dde(C.hpRows("day").filter(d => d.ts.startsWith(m.k)).pop()?.ts || "") + "</span>" : ""}</td><td>${kwh(m.el)}</td><td>${nf(m.elHeat)}</td><td>${nf(m.elDhw)}</td><td>${m.aux ? nf(m.aux, 1) : "–"}</td><td>${kwh(m.heat)}</td><td>${m.cop != null ? nf(m.cop, 2) : "–"}</td><td>${m.gt != null ? nf(m.gt) : "–"}</td><td>${m.heatPerGt != null ? nf(m.heatPerGt, 2) + " kWh" : "–"}</td><td>${m.meter != null ? kwh(m.meter) : "–"}</td><td>${deg(m.tOut)}</td></tr>`).join("")}</tbody>`;
 }
 
+// v0.69: Kennzahlen Tavascan oben (gesamt oder Zeitraum mit Vergleich): km, geladen, Ø Ladepreis, Ø Verbrauch aus den Abschnitten
+function renderLogKpis(PS) {
+  const kd = C.kmDaily("tavascan"), M = C.evConsumption(), ok = M.segs.filter(g => !g.out);
+  const st = (inR) => { const km = Object.entries(kd).filter(([d]) => inR(d)).reduce((a, [, v]) => a + v, 0);
+    const ch = S.charges.filter(x => !x.g && inR(x.d)), kW = ch.reduce((a, b) => a + (+b.k || 0), 0), cE = ch.reduce((a, b) => a + (+b.e || 0), 0);
+    const sg = ok.filter(g => inR(g.to)), sk = sg.reduce((a, g) => a + g.km, 0), sw = sg.reduce((a, g) => a + g.kwh, 0);
+    return { km, n: ch.length, kW, cE, price: kW ? cE / kW : null, c100: sk ? sw / sk * 100 : null, segs: sg.length, est: sg.some(g => g.est) }; };
+  const a = st(PS.inP), c = PS.Cp ? st(PS.inC) : null, lab = PS.Cp?.label, scope = PS.all ? "gesamt" : "im Zeitraum";
+  const vs = (x, y, f) => c ? vsTxt(x, y, f, lab) : "";
+  $("lg-kpis").innerHTML =
+    kpi(`${nf(Math.round(a.km))} km`, `Tavascan gefahren ${scope}`, `aus Kilometerständen, zwischen zwei Ständen verteilt` + vs(a.km, c?.km, v => `${nf(Math.round(v))} km`))
+    + kpi(`${nf(a.kW, 1)} kWh`, `geladen ${scope}`, `${eur(a.cE, 2)} · ${nf(a.n)} Ladung${a.n === 1 ? "" : "en"} (ohne Fremdladungen)` + vs(a.cE, c?.cE, v => eur(v, 2)))
+    + kpi(a.price != null ? `${nf(a.price, 3)} €/kWh` : "–", `Ø Ladepreis ${scope}`, `zu Hause und öffentlich` + vs(a.price, c?.price, v => `${nf(v, 3)} €/kWh`))
+    + kpi(a.c100 != null ? `${a.est ? "≈ " : ""}${nf(a.c100, 1)} kWh` : "–", `Ø Verbrauch je 100 km ${scope}`, (a.segs ? `${nf(a.segs)} Abschnitt${a.segs === 1 ? "" : "e"} zwischen Ladungen, im Akku` : "noch kein Abschnitt (zwei Ladungen mit Kilometerstand)") + vs(a.c100, c?.c100, v => `${nf(v, 1)} kWh`));
+}
 /* ---------- Tanken & Laden im gewählten Zeitraum (v0.16) ---------- */
 const vsTxt = (a, b, f, label) => (b == null || a == null) ? "" : ` · ${esc(label)}: ${f(b)}${b ? ` (${a >= b ? "+" : "−"}${pct(Math.abs(a / b - 1))})` : ""}`;
 function renderLogPeriod(PS) {
   const { P, Cp } = PS, fs = C.fuelStatsIn(P.from, P.to), fc = Cp ? C.fuelStatsIn(Cp.from, Cp.to) : null;
-  const chIn = (f, t) => S.charges.filter(x => x.d >= f && x.d <= t && !x.g), ch = chIn(P.from, P.to), chc = Cp ? chIn(Cp.from, Cp.to) : null;   // v0.58: ohne Fremdladungen
-  const kW = ch.reduce((a, b) => a + (+b.k || 0), 0), cE = ch.reduce((a, b) => a + (+b.e || 0), 0);
-  const kWc = chc ? chc.reduce((a, b) => a + (+b.k || 0), 0) : null, cEc = chc ? chc.reduce((a, b) => a + (+b.e || 0), 0) : null;
-  $("lg-kpis").innerHTML =
+  renderLogKpis(PS);
+  $("lg-leon-kpis").innerHTML =
     kpi(fs.l100 ? nf(fs.l100, 2) + " l" : "–", "Ø Verbrauch je 100 km", (fs.intervals.length ? `${fs.intervals.length} Volltank-Intervalle im Zeitraum` : "Keine Volltank-Intervalle im Zeitraum") + (Cp ? vsTxt(fs.l100, fc.l100, v => nf(v, 2) + " l", Cp.label) : "")) +
     kpi(fs.avgPrice ? nf(fs.avgPrice, 3) + " €/l" : "–", "Ø Spritpreis im Zeitraum", `${nf(fs.L, 1)} l getankt` + (Cp ? vsTxt(fs.avgPrice, fc.avgPrice, v => nf(v, 3) + " €/l", Cp.label) : "")) +
-    kpi(eur(fs.E, 2), "Tankkosten im Zeitraum", `${fs.n} Einträge, ${esc(P.label)}` + (Cp ? vsTxt(fs.E, fc.E, v => eur(v, 2), Cp.label) : "")) +
-    kpi(kW ? nf(cE / kW, 2) + " €/kWh" : "–", "Ø Ladepreis im Zeitraum", `${nf(kW, 1)} kWh, ${eur(cE, 2)}` + (Cp ? vsTxt(cE, cEc, v => eur(v, 2), Cp.label) : ""));
+    kpi(eur(fs.E, 2), "Tankkosten im Zeitraum", `${fs.n} Einträge, ${esc(P.label)}` + (Cp ? vsTxt(fs.E, fc.E, v => eur(v, 2), Cp.label) : ""));
   const all = fuelStats(), ivMap = new Map(all.intervals.map(iv => [iv.to, iv]));
   const fr = S.fuel.map((x, i) => ({ ...x, i })).filter(x => PS.inP(x.d)).sort((a, b) => b.d.localeCompare(a.d));
   $("fu-tbl").innerHTML = fr.length ? `<thead><tr><th>Datum</th><th>km</th><th>Liter</th><th>Betrag</th><th>€/l</th><th class="l">Sorte</th><th>voll</th><th>l/100 km</th><th></th></tr></thead><tbody>${
