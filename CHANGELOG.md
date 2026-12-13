@@ -948,3 +948,14 @@
   Tankvorgänge, Fahrzeugbuch Leon). Offen/zu je Gerät gemerkt; der „Mehr“-Block entfällt auf dieser Seite.
 - Handy: Grafiken im Verbrauchs-Panel erzeugen kein waagrechtes Scrollen mehr.
 - Tests: `scripts/v69-check.mjs`.
+
+## v0.70 – Akku % beim Kilometerstand, km je % Akku
+- Schnellerfassung „Kilometerstand“, Fahrzeugbuch und Bearbeiten: optional „Akku %“ (nur Tavascan, nur mit Kilometerstand;
+  neue Spalte `car_log.soc`, `docs/UPDATE_V70.sql`).
+- Verbrauch Cupra Tavascan rechnet genaue Abschnitte jetzt aus allen Akku-Messpunkten (Kilometerstand mit Akku %, Ladung
+  vorher/nachher), ab 10 % Unterschied und 20 km; kleinere werden mit dem nächsten Messpunkt zusammengefasst, auch über
+  eine Ladung hinweg. Steigt der Akku ohne erfasste Ladung, beginnt die Kette neu. Zwischen zwei Ladungen ohne Akkustand
+  weiter geschätzt (≈), sofern dort kein genauer Abschnitt liegt.
+- Neue Kennzahlen „je 1 % Akku“ und „Reichweite 100 %“ (mit 80 → 10 %, Winter, Sommer) – unabhängig von der Akku-Kapazität;
+  Abschnittsliste mit Messpunkten, % Akku und km je %; Monatstabelle mit Reichweite 100 %.
+- Tests: `tests/v70.test.mjs`, `scripts/v70-check.mjs`.

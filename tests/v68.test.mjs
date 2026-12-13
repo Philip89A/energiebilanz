@@ -28,9 +28,10 @@ test('unterschiedlicher Endstand wird über den Akkustand ausgeglichen', () => {
   const M = calc([['2027-02-01', 500, 20, 50, 80], ['2027-02-04', 700, 50, 40, 100]], { capNet: 80 }).evConsumption();
   near(M.segs[0].kwh, 0.4 * 80); near(M.segs[0].c100, 16); assert.equal(M.segs[0].est, false);
 });
-test('Ausreißer zählt nicht, Mittelwerte und Winter', () => {
+test('kurzer Abschnitt wird über die Ladung hinweg zusammengefasst (v0.70), Winter', () => {
   const M = calc([['2027-01-01', 1000, 30, 50, 100], ['2027-01-03', 1010, 30, 60, 100], ['2027-01-10', 1210, 30, 50, 100]]).evConsumption();
-  assert.ok(M.segs[0].out); assert.equal(M.segs[1].out, false); near(M.winter.c100, 0.5 * 77 / 200 * 100, 1e-9); assert.equal(M.summer, null);
+  assert.equal(M.segs.length, 1); near(M.segs[0].pct, 90); near(M.segs[0].km, 210); assert.equal(M.segs[0].out, false);
+  near(M.winter.c100, 0.9 * 77 / 210 * 100, 1e-9); assert.equal(M.summer, null);
 });
 test('Temperaturkurve erst ab 10 K Spanne; Jahresmittel aus Kurve und Monaten; Modell aus Messung', () => {
   // synthetisch: c = 16 + 0,5 · max(0, 15 − T); Abschnitte à 10 Tage, 100 km
