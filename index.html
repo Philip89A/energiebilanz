@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Energiebilanz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Energiebilanz</title>
-<meta name="app-version" content="0.70.0">
-<link rel="stylesheet" href="css/style.css?v=0.70.0">
+<meta name="app-version" content="0.71.0">
+<link rel="stylesheet" href="css/style.css?v=0.71.0">
 <script>
   // Lade- und Laufzeitfehler sichtbar machen, statt eine halb leere Seite zu zeigen
   function ebError(msg) {
@@ -455,7 +455,7 @@
     <div class="grid g2" style="margin-top:12px"><div style="min-width:0"><h2 style="font-size:15px">Verbrauch und Außentemperatur</h2><div class="chart"><canvas id="ec-temp"></canvas></div></div>
       <div style="min-width:0"><h2 style="font-size:15px">Saisonalität nach Monaten</h2><div class="chart"><canvas id="ec-month"></canvas></div></div></div>
     <h2 style="font-size:15px;margin-top:14px">Kalendermonate</h2><div class="tbl-wrap"><table id="ec-months"></table></div><div id="ec-mnote"></div>
-    <details style="margin-top:10px"><summary>Abschnitte und Ladeverluste</summary><div class="tbl-wrap"><table id="ec-segs"></table></div><div class="tbl-wrap" style="margin-top:10px"><table id="ec-loss"></table></div></details>
+    <details style="margin-top:10px"><summary>Abschnitte und Ladeverluste</summary><div class="tbl-wrap"><table id="ec-segs"></table></div><h2 style="font-size:15px;margin-top:14px">Ladeverlust je Ladung</h2><div class="tbl-wrap"><table id="ec-loss"></table></div><div class="chart" style="margin-top:10px;min-width:0"><canvas id="ec-loss-chart"></canvas></div><div id="ec-loss-note"></div></details>
     <div class="form edit-only" id="ec-cfg" style="margin-top:12px"></div>
   </div>
   <div class="panel" style="margin-top:16px">
@@ -467,6 +467,7 @@
       <label class="f">Betrag in €<input type="number" step="0.01" id="ch-e"></label>
       <label class="f">Akku vorher %<input type="number" min="0" max="100" step="1" id="ch-sf"></label>
       <label class="f">Akku nachher %<input type="number" min="0" max="100" step="1" id="ch-st"></label>
+      <label class="f">Ladedauer (h:mm oder Min.)<input type="text" inputmode="numeric" id="ch-du" placeholder="aktive Ladezeit"></label>
       <label class="f">Ort<select id="ch-o"><option>zu Hause</option><option>öffentlich AC</option><option>öffentlich DC</option><option>Arbeitgeber</option><option>Sonstiges</option></select></label>
       <label class="f">Kommentar<input type="text" id="ch-n" maxlength="500" placeholder="optional, bei „Sonstiges“ Pflicht"></label>
       <label class="f check"><input type="checkbox" id="ch-g"> Fremdladung (Gast an der Wallbox, Betrag = erhalten)</label>
@@ -588,8 +589,8 @@
 </div>
 </div>
 
-<script src="vendor/supabase.js?v=0.70.0"></script>
-<script src="vendor/chart.umd.js?v=0.70.0"></script>
-<script type="module" src="js/app.js?v=0.70.0"></script>
+<script src="vendor/supabase.js?v=0.71.0"></script>
+<script src="vendor/chart.umd.js?v=0.71.0"></script>
+<script type="module" src="js/app.js?v=0.71.0"></script>
 </body>
 </html>

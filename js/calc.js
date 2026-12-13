@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.70.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.70.0';
+import { hpSum } from './hp.js?v=0.71.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.71.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -75,7 +75,7 @@ export function stateFromDb(db) {
     invest: (db.investments || []).map(x => ({ id: x.id, name: x.name, date: x.day || '', cost: +x.cost, ...(x.category ? { cat: x.category } : {}), ...('grp' in x ? { grp: x.grp || '' } : {}) })),
     fuel: (db.fuel_log || []).map(x => ({ id: x.id, d: x.day, km: +x.odometer, l: +x.liters, e: +x.amount, s: x.fuel_type, full: x.full_tank })),
     charges: (db.charge_log || []).map(x => ({ id: x.id, d: x.day, km: x.odometer == null ? null : +x.odometer, k: +x.kwh, e: x.amount == null ? 0 : +x.amount, o: x.location, n: x.note || '',
-      ...('guest' in x ? { g: !!x.guest, gk: true } : {}), ...('soc_from' in x ? { sf: x.soc_from == null ? null : +x.soc_from, st: x.soc_to == null ? null : +x.soc_to, sk: true } : {}) })),   // v0.68: Akkustand; sk = Spalten vorhanden   // v0.58: Fremdladung; gk = Spalte vorhanden
+      ...('guest' in x ? { g: !!x.guest, gk: true } : {}), ...('soc_from' in x ? { sf: x.soc_from == null ? null : +x.soc_from, st: x.soc_to == null ? null : +x.soc_to, sk: true } : {}), ...('duration_min' in x ? { du: x.duration_min == null ? null : +x.duration_min, duk: true } : {}) })),   // v0.68: Akkustand; sk = Spalten vorhanden   // v0.58: Fremdladung; gk = Spalte vorhanden
     carlog: (db.car_log || []).map(x => ({ id: x.id, d: x.day, car: x.car, cat: x.category, km: x.odometer == null ? null : +x.odometer, e: +x.amount || 0, note: x.note || '', ...('soc' in x ? { soc: x.soc == null ? null : +x.soc, sk: true } : {}) })),   // v0.70: Akku % beim Kilometerstand
     payments: (db.payments || []).map(x => ({ id: x.id, group: x.grp, d: x.day, amount: +x.amount, kind: x.kind, note: x.note || '' })),
     battery: s.battery || {}, pv: s.pv || {}, amort: s.amort || {}, cars: s.cars || { ice: {}, ev: {} },
@@ -124,7 +124,7 @@ export const toDb = {
   installment: a => ({ id: a.id, grp: a.group, valid_from: a.from, amount: +a.amount, note: a.note || null }),
   investment: x => ({ id: x.id, day: x.date || null, name: x.name, cost: +x.cost || 0, ...(x.cat ? { category: x.cat } : {}), ...('grp' in x ? { grp: String(x.grp || '').trim() || null } : {}) }),   // grp ab v0.64 (Spalte nur senden, wenn geladen/gesetzt)   // Spalte erst ab schema v4
   fuel: x => ({ id: x.id, day: x.d, odometer: +x.km, liters: +x.l, amount: +x.e, fuel_type: x.s || null, full_tank: !!x.full }),
-  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n || x.nClr ? { note: x.n ? String(x.n).slice(0, 500) : null } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}), ...(x.sf != null || x.st != null || x.sk ? { soc_from: x.sf ?? null, soc_to: x.st ?? null } : {}) }),   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
+  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n || x.nClr ? { note: x.n ? String(x.n).slice(0, 500) : null } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}), ...(x.sf != null || x.st != null || x.sk ? { soc_from: x.sf ?? null, soc_to: x.st ?? null } : {}), ...(x.du != null || x.duk ? { duration_min: x.du ?? null } : {}) }),   // v0.71: Ladedauer   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
   carlog: x => ({ id: x.id, day: x.d, car: x.car, category: x.cat, odometer: x.km ? +x.km : null, amount: +x.e || 0, note: x.note || null, ...(x.soc != null || x.sk ? { soc: x.soc ?? null } : {}) }),
   event: e => ({ id: e.id, day: e.d, grp: e.group || null, type: e.type || null, note: e.text || null }),
   payment: x => ({ id: x.id, grp: x.group, day: x.d, amount: +x.amount, kind: x.kind, note: x.note || null }),
@@ -1026,7 +1026,7 @@ export function createCalc(S) {
     const ch = S.charges.map((x, i) => ({ ...x, i })).filter(x => !x.g && x.d && +x.k > 0).sort((a, b) => a.d.localeCompare(b.d) || ((+a.km || 0) - (+b.km || 0)) || a.i - b.i);
     const has = v => v != null && v !== '' && isFinite(+v);
     const rd = S.carlog.filter(x => x.car === 'tavascan' && has(x.soc) && +x.km > 0).map(x => ({ t: 'r', d: x.d, km: +x.km, soc: +x.soc }));
-    const key = JSON.stringify([cap, lossM, e.kwh100, ch.map(c => [c.d, c.km, c.k, c.sf, c.st]), rd, (S.weather || []).length]);
+    const key = JSON.stringify([cap, lossM, e.kwh100, ch.map(c => [c.d, c.km, c.k, c.sf, c.st, c.du]), rd, (S.weather || []).length]);
     if (key === evcKey) return evcVal;
     const socOk = c => has(c.sf) && has(c.st) && +c.st > +c.sf;
     const inBat = c => socOk(c) ? { v: (c.st - c.sf) / 100 * cap, ex: true } : { v: c.k / (1 + lossM / 100), ex: false };
@@ -1096,7 +1096,12 @@ export function createCalc(S) {
     const year100 = months.every(M => M.val != null) ? months.reduce((s, M) => s + M.val, 0) / 12 : null;
     const sum = arr => { const km = arr.reduce((s, x) => s + x.km, 0), kwh = arr.reduce((s, x) => s + x.kwh, 0); return km > 0 ? { km, c100: kwh / km * 100 } : null; };
     const lastD = ok.length ? ok[ok.length - 1].to : null;
-    const losses = ch.filter(c => socOk(c)).map(c => ({ d: c.d, o: c.o, kwh: c.k, bat: (c.st - c.sf) / 100 * cap, loss: 1 - (c.st - c.sf) / 100 * cap / c.k })).filter(x => x.loss > -0.05 && x.loss < 0.3);
+    // v0.71: je Ladung Ø Leistung (aus Ladedauer), Außentemperatur am Ladetag, Akku-Bereich und Ablese-Unsicherheit (±0,5 % je Akkuwert)
+    const losses = ch.filter(c => socOk(c)).map(c => { const du = has(c.du) && +c.du > 0 ? +c.du : null, w = WD[c.d];
+      return { d: c.d, o: c.o, kwh: c.k, bat: (c.st - c.sf) / 100 * cap, loss: 1 - (c.st - c.sf) / 100 * cap / c.k, unc: 0.01 * cap / c.k,
+        sf: +c.sf, st: +c.st, du, kw: du ? c.k / (du / 60) : null, t: w && isFinite(w.t) ? w.t : null }; }).filter(x => x.loss > -0.05 && x.loss < 0.3);
+    const lossGrp = f => { const a = losses.filter(f), k = a.reduce((s, x) => s + x.kwh, 0); return a.length ? { n: a.length, v: a.reduce((s, x) => s + x.loss * x.kwh, 0) / k } : null; };
+    const lossHi = lossGrp(x => x.kw != null && x.kw > 7), lossLo = lossGrp(x => x.kw != null && x.kw <= 7);
     const lk = losses.reduce((s, x) => s + x.kwh, 0), lossAvg = losses.length ? losses.reduce((s, x) => s + x.loss * x.kwh, 0) / lk : null;
     const kp = arr => { const km = arr.reduce((s, x) => s + (x.kmE ?? (x.pct ? x.km : 0)), 0), pct = arr.reduce((s, x) => s + (x.pctE ?? (x.pct || 0)), 0); return pct > 0 ? { km, pct, v: km / pct } : null; };
     const okE = ok.filter(x => x.pct);
@@ -1106,7 +1111,7 @@ export function createCalc(S) {
     return evcVal = { cap, segs, months, kmPct, minPct: MIN_PCT, ym, fit, fitWhy, tMin, tMax, year100, minMonthKm: MIN_MONTH_KM,
       last30: lastD ? sum(ok.filter(x => x.to > addDays(lastD, -30))) : null, all: sum(ok),
       winter: sum(months.filter(M => [11, 12, 1, 2].includes(M.m))), summer: sum(months.filter(M => [5, 6, 7, 8].includes(M.m))),
-      losses, lossAvg, lossN: losses.length, model: year100 != null ? { kwh100: year100, loss: losses.length >= 3 ? lossAvg * 100 : null } : null };
+      losses, lossAvg, lossN: losses.length, lossHi, lossLo, model: year100 != null ? { kwh100: year100, loss: losses.length >= 3 ? lossAvg * 100 : null } : null };
   }
   // kWh ab Wallbox je 100 km für die Modelle: Einstellung oder (Schalter, sobald Jahreswert steht) Messung
   function evWall100(def = 0) {
