@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Energiebilanz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Energiebilanz</title>
-<meta name="app-version" content="0.69.0">
-<link rel="stylesheet" href="css/style.css?v=0.69.0">
+<meta name="app-version" content="0.70.0">
+<link rel="stylesheet" href="css/style.css?v=0.70.0">
 <script>
   // Lade- und Laufzeitfehler sichtbar machen, statt eine halb leere Seite zu zeigen
   function ebError(msg) {
@@ -450,7 +450,7 @@
     <details class="edit-only" id="lk-cfg" style="margin-top:10px"><summary>Vertragsdaten</summary><div class="form" id="lk-form" style="margin-top:10px"></div></details>
   </div>
   <div class="panel" style="margin-top:16px" id="ec-panel"><h2>Verbrauch Cupra Tavascan</h2>
-    <p class="note">Aus dem Ladebuch: Verbrauch je Abschnitt zwischen zwei Ladungen mit Kilometerstand. Mit Akkustand vorher und nachher genau, ohne ihn geschätzt (≈, angenommener Ladeverlust). Alle Zeiträume, unabhängig von der Auswahl oben.</p>
+    <p class="note">Verbrauch je Abschnitt zwischen zwei Akku-Messpunkten (Ladung vorher/nachher oder Kilometerstand mit Akku %), ab 10 % Unterschied und 20 km. Ohne Akkustand zwischen zwei Ladungen geschätzt (≈, angenommener Ladeverlust). km je % Akku und Reichweite brauchen keine Akku-Kapazität. Alle Zeiträume, unabhängig von der Auswahl oben.</p>
     <div id="ec-flags"></div><div class="grid g4" id="ec-kpis"></div>
     <div class="grid g2" style="margin-top:12px"><div style="min-width:0"><h2 style="font-size:15px">Verbrauch und Außentemperatur</h2><div class="chart"><canvas id="ec-temp"></canvas></div></div>
       <div style="min-width:0"><h2 style="font-size:15px">Saisonalität nach Monaten</h2><div class="chart"><canvas id="ec-month"></canvas></div></div></div>
@@ -491,6 +491,7 @@
       <label class="f">Fahrzeug<select id="cl-car"><option value="tavascan">Cupra Tavascan</option><option value="leon">Cupra Leon</option></select></label>
       <label class="f">Kategorie<select id="cl-cat"></select></label>
       <label class="f">Kilometerstand<input type="number" id="cl-km"></label>
+      <label class="f">Akku % (Kilometerstand Tavascan, optional)<input type="number" min="0" max="100" step="1" id="cl-soc"></label>
       <label class="f">Betrag in €<input type="number" step="0.01" id="cl-e"></label>
       <label class="f">Notiz<input type="text" id="cl-n"></label>
       <button id="cl-add">Eintrag speichern</button>
@@ -587,8 +588,8 @@
 </div>
 </div>
 
-<script src="vendor/supabase.js?v=0.69.0"></script>
-<script src="vendor/chart.umd.js?v=0.69.0"></script>
-<script type="module" src="js/app.js?v=0.69.0"></script>
+<script src="vendor/supabase.js?v=0.70.0"></script>
+<script src="vendor/chart.umd.js?v=0.70.0"></script>
+<script type="module" src="js/app.js?v=0.70.0"></script>
 </body>
 </html>

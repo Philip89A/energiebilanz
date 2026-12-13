@@ -180,3 +180,11 @@ Beide Skripte kann man gefahrlos mehrfach ausführen.
    Schnellerfassung oder nachträglich über ✎. **Tanken & Laden → Verbrauch Cupra Tavascan** zeigt Abschnitte,
    Kalendermonate, Temperaturkurve (ab 10 K Spanne) und Ladeverlust. „Modell aus Messung“ ist erst wählbar, wenn das
    Jahresmittel steht.
+
+# Update v0.70 (Akku % beim Kilometerstand, km je % Akku)
+1. SQL Editor (https://supabase.com/dashboard/project/iweelkcxmqdycmotchxh/sql/new) → New query → Inhalt von
+   `docs/UPDATE_V70.sql` (https://raw.githubusercontent.com/Philip89A/energiebilanz/main/docs/UPDATE_V70.sql) → **Run**.
+   Kontrolle: `soc | smallint`.
+2. Pull Request mergen, App neu laden (v0.70.0).
+3. Beim Kilometerstand des Tavascan (Schnellerfassung oder Fahrzeugbuch) optional „Akku %“ aus der Cupra-App eintragen.
+   **Tanken & Laden → Verbrauch Cupra Tavascan** zeigt dann km je 1 % Akku, Reichweite 100 % und 80 → 10 %.
