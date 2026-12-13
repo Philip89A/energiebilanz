@@ -938,3 +938,13 @@
 - Schalter „Modell aus Messung verwenden“ (standardmäßig aus, erst mit Jahresmittel): Auto-Vergleich, Amortisation und
   Wallbox rechnen dann mit gemessenem Jahresverbrauch und (ab 3 Ladungen) gemessenem Ladeverlust. Feld Netto-Kapazität (77 kWh).
 - Tests: `tests/v68.test.mjs`, `scripts/v68-check.mjs`.
+
+## v0.69 – Tanken & Laden aufgeräumt
+- Oben nur noch Cupra Tavascan: Hinweis zum Erfassen (Kilometerstand, Akku vorher/nachher), Kennzahlen gefahrene km,
+  geladene kWh und Kosten, Ø Ladepreis, Ø Verbrauch je 100 km (aus den Abschnitten) – gesamt oder im Zeitraum mit Vergleich;
+  dann Leasing-Kilometer, Verbrauch Cupra Tavascan, Ladevorgänge.
+- Eingeklappt „Auswertung und Fahrzeugbuch“ (Kilometer und Kosten je Fahrzeug, Auswahl startet mit dem Tavascan;
+  Fahrzeugbuch ohne Leon-Einträge) und abgesetzt „Cupra Leon (bis 04.12.2026)“ (Kennzahlen, Verbrauch und Spritpreis,
+  Tankvorgänge, Fahrzeugbuch Leon). Offen/zu je Gerät gemerkt; der „Mehr“-Block entfällt auf dieser Seite.
+- Handy: Grafiken im Verbrauchs-Panel erzeugen kein waagrechtes Scrollen mehr.
+- Tests: `scripts/v69-check.mjs`.

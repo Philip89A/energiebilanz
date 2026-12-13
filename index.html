@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Energiebilanz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Energiebilanz</title>
-<meta name="app-version" content="0.68.0">
-<link rel="stylesheet" href="css/style.css?v=0.68.0">
+<meta name="app-version" content="0.69.0">
+<link rel="stylesheet" href="css/style.css?v=0.69.0">
 <script>
   // Lade- und Laufzeitfehler sichtbar machen, statt eine halb leere Seite zu zeigen
   function ebError(msg) {
@@ -441,7 +441,7 @@
 
 <section id="p-log" data-title="Tanken & Laden" hidden>
   <h1>Tanken und Laden</h1>
-  <p class="lead">Echter Verbrauch lässt sich nur von Volltankung zu Volltankung rechnen. Deshalb bei jedem Eintrag Kilometerstand und „voll getankt“ angeben.</p>
+  <p class="lead">Bei jeder Ladung Kilometerstand und Akkustand vorher und nachher (Cupra-App) eintragen – daraus rechnet die App Verbrauch, Ladeverlust und Leasing-Kilometer.</p>
   <div class="grid g4" id="lg-kpis"></div>
   <div class="panel" style="margin-top:16px" id="lk-panel"><h2>Leasing-Kilometer Cupra Tavascan</h2>
     <p class="note">Gefahrene Kilometer gegen das Budget aus dem Leasingvertrag, gleichmäßig verteilt ab Übernahme. Bei gewähltem Zeitraum (oben) zeigt das Panel nur diesen Ausschnitt; die Prognose bezieht sich immer auf die ganze Laufzeit. Kilometerstände unter „Erfassen → Kilometerstand“, aus Ladevorgängen und dem Fahrzeugbuch.</p>
@@ -449,50 +449,14 @@
     <div class="chart" style="margin-top:12px"><canvas id="lk-chart"></canvas></div><div id="lk-note"></div>
     <details class="edit-only" id="lk-cfg" style="margin-top:10px"><summary>Vertragsdaten</summary><div class="form" id="lk-form" style="margin-top:10px"></div></details>
   </div>
-  <div class="panel" style="margin-top:16px">
-    <div class="form" style="max-width:420px"><label class="f">Fahrzeug<select id="lg-car"><option value="leon">Cupra Leon</option><option value="tavascan">Cupra Tavascan</option></select></label>
-    <label class="f">Auflösung<select id="lg-gran"><option value="week">Woche</option><option value="month">Monat</option><option value="quarter">Quartal</option><option value="year">Jahr</option></select></label></div>
-    <div class="grid g4" id="lg-car-kpis" style="margin-top:12px"></div>
-  </div>
-  <div class="grid g2" style="margin-top:16px">
-    <div class="panel"><h2>Gefahrene Kilometer</h2><p class="note" id="lg-km-note"></p><div class="chart"><canvas id="lg-km"></canvas></div></div>
-    <div class="panel"><h2>Fahrzeugkosten ohne Leasing</h2><p class="note">Sprit bzw. Laden plus alle Einträge im Fahrzeugbuch.</p><div class="chart"><canvas id="lg-cost"></canvas></div></div>
-  </div>
   <div class="panel" style="margin-top:16px" id="ec-panel"><h2>Verbrauch Cupra Tavascan</h2>
     <p class="note">Aus dem Ladebuch: Verbrauch je Abschnitt zwischen zwei Ladungen mit Kilometerstand. Mit Akkustand vorher und nachher genau, ohne ihn geschätzt (≈, angenommener Ladeverlust). Alle Zeiträume, unabhängig von der Auswahl oben.</p>
     <div id="ec-flags"></div><div class="grid g4" id="ec-kpis"></div>
-    <div class="grid g2" style="margin-top:12px"><div><h2 style="font-size:15px">Verbrauch und Außentemperatur</h2><div class="chart"><canvas id="ec-temp"></canvas></div></div>
-      <div><h2 style="font-size:15px">Saisonalität nach Monaten</h2><div class="chart"><canvas id="ec-month"></canvas></div></div></div>
+    <div class="grid g2" style="margin-top:12px"><div style="min-width:0"><h2 style="font-size:15px">Verbrauch und Außentemperatur</h2><div class="chart"><canvas id="ec-temp"></canvas></div></div>
+      <div style="min-width:0"><h2 style="font-size:15px">Saisonalität nach Monaten</h2><div class="chart"><canvas id="ec-month"></canvas></div></div></div>
     <h2 style="font-size:15px;margin-top:14px">Kalendermonate</h2><div class="tbl-wrap"><table id="ec-months"></table></div><div id="ec-mnote"></div>
     <details style="margin-top:10px"><summary>Abschnitte und Ladeverluste</summary><div class="tbl-wrap"><table id="ec-segs"></table></div><div class="tbl-wrap" style="margin-top:10px"><table id="ec-loss"></table></div></details>
     <div class="form edit-only" id="ec-cfg" style="margin-top:12px"></div>
-  </div>
-  <div class="panel" style="margin-top:16px"><h2>Verbrauch und Spritpreis</h2><p class="note">Spritpreis je Tankvorgang, Verbrauch je Volltank-Intervall.</p><div class="chart"><canvas id="lg-fuel"></canvas></div><div id="lg-fuel-note"></div></div>
-  <div class="panel" style="margin-top:16px">
-    <h2>Fahrzeugbuch</h2><p class="note">Kilometerstände ohne Tanken, Versicherung, Steuer, Räderwechsel, Wartung und Sonstiges, jeweils mit Datum.</p>
-    <div class="form edit-only" style="margin-top:10px">
-      <label class="f">Datum<input type="date" id="cl-d"></label>
-      <label class="f">Fahrzeug<select id="cl-car"><option value="leon">Cupra Leon</option><option value="tavascan">Cupra Tavascan</option></select></label>
-      <label class="f">Kategorie<select id="cl-cat"></select></label>
-      <label class="f">Kilometerstand<input type="number" id="cl-km"></label>
-      <label class="f">Betrag in €<input type="number" step="0.01" id="cl-e"></label>
-      <label class="f">Notiz<input type="text" id="cl-n"></label>
-      <button id="cl-add">Eintrag speichern</button>
-    </div>
-    <div class="tbl-wrap"><table id="cl-tbl"></table></div>
-  </div>
-  <div class="panel" style="margin-top:16px">
-    <h2>Tankvorgänge</h2>
-    <div class="form edit-only" style="margin-top:10px">
-      <label class="f">Datum<input type="date" id="fu-d"></label>
-      <label class="f">Kilometerstand<input type="number" id="fu-km"></label>
-      <label class="f">Liter<input type="number" step="0.01" id="fu-l"></label>
-      <label class="f">Betrag in €<input type="number" step="0.01" id="fu-e"></label>
-      <label class="f">Sorte<select id="fu-s"><option>Super E10</option><option>Super E5</option><option>Super Plus</option><option>Diesel</option></select></label>
-      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fu-full" checked> voll getankt</label>
-      <button id="fu-add">Tankvorgang speichern</button>
-    </div>
-    <div class="tbl-wrap"><table id="fu-tbl"></table></div>
   </div>
   <div class="panel" style="margin-top:16px">
     <h2>Ladevorgänge</h2>
@@ -510,6 +474,49 @@
     </div>
     <div class="tbl-wrap"><table id="ch-tbl"></table></div>
   </div>
+  <details class="more fold" data-fold="log-ana"><summary><span class="more-t">Auswertung und Fahrzeugbuch</span><span class="more-l">Kilometer und Kosten je Fahrzeug · Fahrzeugbuch</span></summary>
+  <div class="panel" style="margin-top:16px">
+    <div class="form" style="max-width:420px"><label class="f">Fahrzeug<select id="lg-car"><option value="tavascan">Cupra Tavascan</option><option value="leon">Cupra Leon</option></select></label>
+    <label class="f">Auflösung<select id="lg-gran"><option value="week">Woche</option><option value="month">Monat</option><option value="quarter">Quartal</option><option value="year">Jahr</option></select></label></div>
+    <div class="grid g4" id="lg-car-kpis" style="margin-top:12px"></div>
+  </div>
+  <div class="grid g2" style="margin-top:16px">
+    <div class="panel"><h2>Gefahrene Kilometer</h2><p class="note" id="lg-km-note"></p><div class="chart"><canvas id="lg-km"></canvas></div></div>
+    <div class="panel"><h2>Fahrzeugkosten ohne Leasing</h2><p class="note">Sprit bzw. Laden plus alle Einträge im Fahrzeugbuch.</p><div class="chart"><canvas id="lg-cost"></canvas></div></div>
+  </div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Fahrzeugbuch Cupra Tavascan</h2><p class="note">Kilometerstände ohne Tanken, Versicherung, Steuer, Räderwechsel, Wartung und Sonstiges, jeweils mit Datum.</p>
+    <div class="form edit-only" style="margin-top:10px">
+      <label class="f">Datum<input type="date" id="cl-d"></label>
+      <label class="f">Fahrzeug<select id="cl-car"><option value="tavascan">Cupra Tavascan</option><option value="leon">Cupra Leon</option></select></label>
+      <label class="f">Kategorie<select id="cl-cat"></select></label>
+      <label class="f">Kilometerstand<input type="number" id="cl-km"></label>
+      <label class="f">Betrag in €<input type="number" step="0.01" id="cl-e"></label>
+      <label class="f">Notiz<input type="text" id="cl-n"></label>
+      <button id="cl-add">Eintrag speichern</button>
+    </div>
+    <div class="tbl-wrap"><table id="cl-tbl"></table></div>
+  </div>
+  </details>
+  <details class="more fold fold-old" data-fold="log-leon"><summary><span class="more-t">Cupra Leon (bis 04.12.2026)</span><span class="more-l">Verbrauch, Spritpreis, Tankvorgänge, Fahrzeugbuch</span></summary>
+  <p class="note">Echter Verbrauch lässt sich nur von Volltankung zu Volltankung rechnen. Die Daten bleiben für Auto-Vergleich und Amortisation erhalten.</p>
+  <div class="grid g4" id="lg-leon-kpis"></div>
+  <div class="panel" style="margin-top:16px"><h2>Verbrauch und Spritpreis</h2><p class="note">Spritpreis je Tankvorgang, Verbrauch je Volltank-Intervall.</p><div class="chart"><canvas id="lg-fuel"></canvas></div><div id="lg-fuel-note"></div></div>
+  <div class="panel" style="margin-top:16px">
+    <h2>Tankvorgänge</h2>
+    <div class="form edit-only" style="margin-top:10px">
+      <label class="f">Datum<input type="date" id="fu-d"></label>
+      <label class="f">Kilometerstand<input type="number" id="fu-km"></label>
+      <label class="f">Liter<input type="number" step="0.01" id="fu-l"></label>
+      <label class="f">Betrag in €<input type="number" step="0.01" id="fu-e"></label>
+      <label class="f">Sorte<select id="fu-s"><option>Super E10</option><option>Super E5</option><option>Super Plus</option><option>Diesel</option></select></label>
+      <label class="f" style="flex-direction:row;align-items:center;gap:8px;color:var(--ink)"><input type="checkbox" id="fu-full" checked> voll getankt</label>
+      <button id="fu-add">Tankvorgang speichern</button>
+    </div>
+    <div class="tbl-wrap"><table id="fu-tbl"></table></div>
+  </div>
+  <div class="panel" style="margin-top:16px"><h2>Fahrzeugbuch Cupra Leon</h2><div class="tbl-wrap"><table id="cl-tbl-leon"></table></div></div>
+  </details>
 </section>
 
 <section id="p-data" data-title="Daten" hidden>
@@ -580,8 +587,8 @@
 </div>
 </div>
 
-<script src="vendor/supabase.js?v=0.68.0"></script>
-<script src="vendor/chart.umd.js?v=0.68.0"></script>
-<script type="module" src="js/app.js?v=0.68.0"></script>
+<script src="vendor/supabase.js?v=0.69.0"></script>
+<script src="vendor/chart.umd.js?v=0.69.0"></script>
+<script type="module" src="js/app.js?v=0.69.0"></script>
 </body>
 </html>
