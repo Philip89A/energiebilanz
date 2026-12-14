@@ -984,3 +984,15 @@
 - Trend-Prognose Wärmepumpe: Die Grundlast (Warmwasser, Bereitschaft) zählt nur noch Tage nach dem Gerätetausch. Der
   Vorjahressommer enthielt Wochen der alten Anlage – die Heizung je Gradtag wirkte dadurch doppelt so hoch wie im Vorjahr.
 - Tests: `tests/v72.test.mjs` (ergänzt).
+
+## v0.73 – Solar je Ladung, Prognose auf den Verbrauchsseiten
+- Ladebuch, Schnellerfassung und Bearbeiten: optional „davon Solar kWh“ (Anker „Erneuerbare Energie“; neue Spalte
+  `charge_log.solar_kwh`, `docs/UPDATE_V73.sql`), höchstens die geladenen kWh. Ladebuch zeigt den Wert.
+- „E-Auto zu Hause“: Netzanteil gemessen, wo Solar erfasst ist; nur Ladungen ohne Angabe mit dem PV-Anteil aus dem
+  Auto-Vergleich geschätzt (Kennzahl „gemessen“ / „teils geschätzt“ / „geschätzt“). Wirkt auch auf „Allgemeinstrom ohne
+  E-Auto“ und den Tarifrechner.
+- Auto-Vergleich: gemessener PV-Anteil unter „davon aus PV %“; die Einstellung bleibt die Jahresannahme.
+- Prognose mit Trend: Panel „Prognose bis Vertragsende“ jetzt unter „Wärmepumpe“ (nach „wetterbereinigt“) und unter
+  „Zähler & Verbrauch“ (Allgemeinstrom), ohne Zählpunkt-Wähler. „Stromkosten“ behält die Euro-Zeilen in der Abschlagstabelle
+  mit Link „Herleitung“. (Ältere Prüfskripte mit `#tr-*` setzen lokale Daten voraus und werden nicht mehr gepflegt.)
+- Tests: `tests/v73.test.mjs`, `scripts/v73-check.mjs`.

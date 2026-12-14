@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Energiebilanz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Energiebilanz</title>
-<meta name="app-version" content="0.72.1">
-<link rel="stylesheet" href="css/style.css?v=0.72.1">
+<meta name="app-version" content="0.73.0">
+<link rel="stylesheet" href="css/style.css?v=0.73.0">
 <script>
   // Lade- und Laufzeitfehler sichtbar machen, statt eine halb leere Seite zu zeigen
   function ebError(msg) {
@@ -241,6 +241,10 @@
     <div class="tbl-wrap"><table id="rd-tbl"></table></div>
   </div>
   <div class="panel" style="margin-top:16px"><h2>Abgleich Hauptzähler gegen Anker</h2><div id="mt-rec"></div></div>
+  <div class="panel" style="margin-top:16px" id="tra-panel"><h2>Prognose bis Vertragsende: Allgemeinstrom</h2>
+    <p class="note">Trend des Allgemeinstroms gegenüber denselben Wochen im Vorjahr und was daraus bis zum Ende des Abrechnungsjahres folgt. Die Methode (8-Wochen-Trend, gleiche Jahreszeit oder wie Vorjahr) wählt die App nach der Treffsicherheit im Rückblick. Das Ergebnis in Euro steht unter „Stromkosten → Abschlag“.</p>
+    <div id="tra-flags"></div><div class="grid g4" id="tra-kpis" style="margin-top:12px"></div>
+    <div class="chart"><canvas id="tra-chart"></canvas></div><div id="tra-note"></div></div>
 </section>
 
 <section id="p-hp" data-title="Wärmepumpe" hidden>
@@ -264,6 +268,10 @@
   <div class="panel" style="margin-top:16px" id="wx-wp-panel"><h2>Wärmepumpe wetterbereinigt</h2>
     <p class="note">Je Ableseintervall: Verbrauch gegen Gradtage (VDI 3807, Raumtemperatur und Heizgrenze unter „Daten → Wetter“). Das Modell trennt eine wetterunabhängige Grundlast (Warmwasser, Bereitschaft) von der Heizarbeit je Gradtag, getrennt vor und nach dem Gerätetausch. Der Jahresverbrauch ist auf das Wetter der letzten 365 Tage umgerechnet – so sind alte und neue Wärmepumpe fair vergleichbar. Grafik und Tabelle zeigen die Ableseintervalle im oben gewählten Zeitraum, das Modell rechnet immer mit allen Daten.</p>
     <div id="wx-wp"></div><div class="chart"><canvas id="wx-wp-chart"></canvas></div><div class="tbl-wrap"><table id="wx-wp-tbl"></table></div></div>
+  <div class="panel" style="margin-top:16px" id="trw-panel"><h2>Prognose bis Vertragsende</h2>
+    <p class="note">Wie entwickelt sich der Verbrauch der Wärmepumpe gegenüber dem Vorjahr, und was folgt daraus bis zum Ende des Abrechnungsjahres? Wetterbereinigt: Warmwasser und Bereitschaft je Tag plus Heizung je Gradtag (Open-Meteo). Das Ergebnis in Euro steht unter „Stromkosten → Abschlag“.</p>
+    <div id="trw-flags"></div><div class="grid g4" id="trw-kpis" style="margin-top:12px"></div>
+    <div class="chart"><canvas id="trw-chart"></canvas></div><div id="trw-note"></div></div>
   <div class="panel" style="margin-top:16px" id="ot-panel"><h2>Außentemperatur und Kennlinie</h2>
     <p class="note">Die Wärmepumpe misst die Außentemperatur am Haus. Gerechnet wird weiter mit Open-Meteo (lange Reihe, gleiche Quelle in allen Jahren für Gradtage und Vorjahresvergleich); hier der Abgleich beider Quellen und die Arbeitszahl je gemessener Außentemperatur aus den Stundenwerten. Kennlinie für den oben gewählten Zeitraum.</p>
     <div id="ot-flags"></div><div class="grid g4" id="ot-kpis"></div>
@@ -326,11 +334,6 @@
     <div class="tbl-wrap"><table id="ab-edit"></table></div>
     <div class="row edit-only" style="margin-top:10px"><button class="ghost" id="ab-add">Abschlag hinzufügen</button></div>
   </div>
-  <div class="panel" style="margin-top:16px" id="tr-panel"><h2>Prognose mit Trend: dieses Jahr gegen Vorjahr</h2>
-    <p class="note">Wie entwickelt sich der Verbrauch im Vergleich zum Vorjahr, und was folgt daraus für den Rest des Abrechnungsjahres? Wärmepumpe wetterbereinigt (Warmwasser je Tag plus Heizung je Gradtag), Allgemeinstrom über den Trend der letzten 8 Wochen gegenüber denselben Wochen im Vorjahr.</p>
-    <div class="form" style="margin-top:8px;max-width:260px"><label class="f">Zählpunkt<select id="tr-g"><option value="wp">Wärmepumpe</option><option value="as">Allgemeinstrom</option></select></label></div>
-    <div id="tr-flags"></div><div class="grid g4" id="tr-kpis" style="margin-top:12px"></div>
-    <div class="chart"><canvas id="tr-chart"></canvas></div><div id="tr-note"></div></div>
   <div class="panel" style="margin-top:16px" id="evh-panel"><h2>E-Auto zu Hause</h2>
     <p class="note">Laden zu Hause läuft über den Allgemeinstrom-Zähler. Grundlage sind die Ladevorgänge mit Ort „zu Hause“ (kWh aus der Anker-App unter „Erfassen → Laden“ eintragen, je Ladung oder als Monatssumme). Der Netzanteil wird mit dem PV-Anteil aus dem Auto-Vergleich geschätzt.</p>
     <div class="grid g4" id="evh-kpis" style="margin-top:10px"></div>
@@ -475,6 +478,7 @@
       <label class="f">Akku vorher %<input type="number" min="0" max="100" step="1" id="ch-sf"></label>
       <label class="f">Akku nachher %<input type="number" min="0" max="100" step="1" id="ch-st"></label>
       <label class="f">Ladedauer (h:mm oder Min.)<input type="text" inputmode="numeric" id="ch-du" placeholder="aktive Ladezeit"></label>
+      <label class="f">davon Solar kWh<input type="number" step="0.001" min="0" id="ch-sol" placeholder="Anker: Erneuerbare Energie"></label>
       <label class="f">Ort<select id="ch-o"><option>zu Hause</option><option>öffentlich AC</option><option>öffentlich DC</option><option>Arbeitgeber</option><option>Sonstiges</option></select></label>
       <label class="f">Kommentar<input type="text" id="ch-n" maxlength="500" placeholder="optional, bei „Sonstiges“ Pflicht"></label>
       <label class="f check"><input type="checkbox" id="ch-g"> Fremdladung (Gast an der Wallbox, Betrag = erhalten)</label>
@@ -596,8 +600,8 @@
 </div>
 </div>
 
-<script src="vendor/supabase.js?v=0.72.1"></script>
-<script src="vendor/chart.umd.js?v=0.72.1"></script>
-<script type="module" src="js/app.js?v=0.72.1"></script>
+<script src="vendor/supabase.js?v=0.73.0"></script>
+<script src="vendor/chart.umd.js?v=0.73.0"></script>
+<script type="module" src="js/app.js?v=0.73.0"></script>
 </body>
 </html>

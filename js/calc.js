@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.72.1';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.72.1';
+import { hpSum } from './hp.js?v=0.73.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.73.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -75,7 +75,7 @@ export function stateFromDb(db) {
     invest: (db.investments || []).map(x => ({ id: x.id, name: x.name, date: x.day || '', cost: +x.cost, ...(x.category ? { cat: x.category } : {}), ...('grp' in x ? { grp: x.grp || '' } : {}) })),
     fuel: (db.fuel_log || []).map(x => ({ id: x.id, d: x.day, km: +x.odometer, l: +x.liters, e: +x.amount, s: x.fuel_type, full: x.full_tank })),
     charges: (db.charge_log || []).map(x => ({ id: x.id, d: x.day, km: x.odometer == null ? null : +x.odometer, k: +x.kwh, e: x.amount == null ? 0 : +x.amount, o: x.location, n: x.note || '',
-      ...('guest' in x ? { g: !!x.guest, gk: true } : {}), ...('soc_from' in x ? { sf: x.soc_from == null ? null : +x.soc_from, st: x.soc_to == null ? null : +x.soc_to, sk: true } : {}), ...('duration_min' in x ? { du: x.duration_min == null ? null : +x.duration_min, duk: true } : {}) })),   // v0.68: Akkustand; sk = Spalten vorhanden   // v0.58: Fremdladung; gk = Spalte vorhanden
+      ...('guest' in x ? { g: !!x.guest, gk: true } : {}), ...('soc_from' in x ? { sf: x.soc_from == null ? null : +x.soc_from, st: x.soc_to == null ? null : +x.soc_to, sk: true } : {}), ...('duration_min' in x ? { du: x.duration_min == null ? null : +x.duration_min, duk: true } : {}), ...('solar_kwh' in x ? { sol: x.solar_kwh == null ? null : +x.solar_kwh, solk: true } : {}) })),   // v0.68: Akkustand; sk = Spalten vorhanden   // v0.58: Fremdladung; gk = Spalte vorhanden
     carlog: (db.car_log || []).map(x => ({ id: x.id, d: x.day, car: x.car, cat: x.category, km: x.odometer == null ? null : +x.odometer, e: +x.amount || 0, note: x.note || '', ...('soc' in x ? { soc: x.soc == null ? null : +x.soc, sk: true } : {}) })),   // v0.70: Akku % beim Kilometerstand
     payments: (db.payments || []).map(x => ({ id: x.id, group: x.grp, d: x.day, amount: +x.amount, kind: x.kind, note: x.note || '' })),
     battery: s.battery || {}, pv: s.pv || {}, amort: s.amort || {}, cars: s.cars || { ice: {}, ev: {} },
@@ -124,7 +124,7 @@ export const toDb = {
   installment: a => ({ id: a.id, grp: a.group, valid_from: a.from, amount: +a.amount, note: a.note || null }),
   investment: x => ({ id: x.id, day: x.date || null, name: x.name, cost: +x.cost || 0, ...(x.cat ? { category: x.cat } : {}), ...('grp' in x ? { grp: String(x.grp || '').trim() || null } : {}) }),   // grp ab v0.64 (Spalte nur senden, wenn geladen/gesetzt)   // Spalte erst ab schema v4
   fuel: x => ({ id: x.id, day: x.d, odometer: +x.km, liters: +x.l, amount: +x.e, fuel_type: x.s || null, full_tank: !!x.full }),
-  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n || x.nClr ? { note: x.n ? String(x.n).slice(0, 500) : null } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}), ...(x.sf != null || x.st != null || x.sk ? { soc_from: x.sf ?? null, soc_to: x.st ?? null } : {}), ...(x.du != null || x.duk ? { duration_min: x.du ?? null } : {}) }),   // v0.71: Ladedauer   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
+  charge: x => ({ id: x.id, day: x.d, odometer: x.km ? +x.km : null, kwh: +x.k, amount: x.e == null ? null : +x.e, location: x.o || null, ...(x.n || x.nClr ? { note: x.n ? String(x.n).slice(0, 500) : null } : {}), ...(x.g || x.gk ? { guest: !!x.g } : {}), ...(x.sf != null || x.st != null || x.sk ? { soc_from: x.sf ?? null, soc_to: x.st ?? null } : {}), ...(x.du != null || x.duk ? { duration_min: x.du ?? null } : {}), ...(x.sol != null || x.solk ? { solar_kwh: x.sol ?? null } : {}) }),   // v0.73: Solaranteil je Ladung   // v0.71: Ladedauer   // v0.50: note nur wenn gesetzt; v0.58: guest nur wenn gesetzt oder Spalte bekannt
   carlog: x => ({ id: x.id, day: x.d, car: x.car, category: x.cat, odometer: x.km ? +x.km : null, amount: +x.e || 0, note: x.note || null, ...(x.soc != null || x.sk ? { soc: x.soc ?? null } : {}) }),
   event: e => ({ id: e.id, day: e.d, grp: e.group || null, type: e.type || null, note: e.text || null }),
   payment: x => ({ id: x.id, grp: x.group, day: x.d, amount: +x.amount, kind: x.kind, note: x.note || null }),
@@ -313,10 +313,12 @@ export function createCalc(S) {
   const pubEff = (d, choice) => { const t = pubTariff(d, choice), kY = evHomeYear(); return kY > 0 ? pubYearCost(t, kY) / kY : +t.ap || 0; };
   const wbStart = () => { const f = wallboxFrom(); if (!f) return null; const s = (S.cars.ev || {}).start; return [f, s || f].sort()[1]; };
   function homeCharging(from, to, choice) {
-    let kwh = 0, eur = 0, n = 0, fee = 0; const gu = { kwh: 0, eur: 0, margin: 0, n: 0 };
+    let kwh = 0, eur = 0, n = 0, fee = 0; const gu = { kwh: 0, eur: 0, margin: 0, n: 0 }, solM = { kwh: 0, sol: 0, n: 0, estKwh: 0, estN: 0 };
     for (const c of S.charges) {
       if (c.d < from || c.d > to) continue;
       const t = tariffAt('as', c.d) || currentTariff('as'), ap = (t ? t.ap : 0) / 100, k = +c.k || 0;
+      const so = c.sol != null && c.sol !== '' && isFinite(+c.sol) ? Math.min(k, Math.max(0, +c.sol)) : null;   // v0.73
+      if (isGuest(c) || isHome(c)) { if (so != null) { solM.kwh += k; solM.sol += so; solM.n++; } else { solM.estKwh += k; solM.estN++; } }
       if (isGuest(c)) { gu.kwh += k; gu.eur += +c.e || 0; gu.margin += (+c.e || 0) - k * ap; gu.n++; continue; }
       if (!isHome(c)) continue;
       const pt = pubTariff(c.d, choice);
@@ -326,8 +328,11 @@ export function createCalc(S) {
     const ws = wbStart();
     if (ws) { const end = [to, [A.dates[A.n - 1], ...S.charges.map(c => c.d)].sort().pop()].sort()[0];
       for (let k = monthKey([from, ws].sort()[1]); k <= monthKey(end); k = nextMonth(k)) fee += +pubTariff(`${k}-15`, choice).fee || 0; }
-    return { kwh, saving: eur + fee, fee, n, guest: gu };     // saving: gegenüber öffentlichem Laden
+    return { kwh, saving: eur + fee, fee, n, guest: gu, sol: solM };     // saving: gegenüber öffentlichem Laden; sol: gemessener Solaranteil (v0.73)
   }
+  // v0.73: gemessener Solaranteil aller Ladungen an der Wallbox mit „davon Solar“
+  function evSolarShare() { const h = homeCharging('0000', '9999').sol, ds = S.charges.filter(c => c.sol != null && (isHome(c) || isGuest(c))).map(c => c.d).sort();
+    return h.n ? { share: h.sol / h.kwh, n: h.n, kwh: h.kwh, sol: h.sol, from: ds[0], to: ds[ds.length - 1] } : null; }
   // Beginn der Wallbox-Wirkung: erste Investition der Kategorie „wallbox“
   const wallboxFrom = () => S.invest.filter(x => x.cat === 'wallbox').map(x => x.date || A.dates[0]).sort()[0] || null;
 
@@ -961,8 +966,10 @@ export function createCalc(S) {
     const evHome = evYear * (+e.shHome || 0) / 100, evGrid = evHome * (1 - (+e.shPV || 0) / 100);
     // Laden zu Hause steckt ab v0.9 schon im Zählerwert: Netzanteil abziehen, damit „inkl. E-Auto“ nicht doppelt zählt
     const hcr = as ? homeCharging(as.from, as.to) : null;   // v0.58: Fremdladungen laufen auch über den Zähler
-    const hc = hcr ? (hcr.kwh + hcr.guest.kwh) * (1 - (+e.shPV || 0) / 100) * (pr ? 365 / as.days : 1) : 0;
-    return { asKwh: as ? Math.max(0, as.kwh - hc) : 0, asMeter: as ? as.kwh : 0, homeGrid: hc, wpKwh: wp ? wp.kwh : 0, from: as?.from || wp?.from || null, to: as?.to || wp?.to || null, evYear, evHome, evGrid,
+    // v0.73: Netzanteil gemessen, wo „davon Solar“ erfasst ist; sonst mit dem PV-Anteil aus dem Auto-Vergleich geschätzt
+    const hcRaw = hcr ? (hcr.sol.kwh - hcr.sol.sol) + hcr.sol.estKwh * (1 - (+e.shPV || 0) / 100) : 0;
+    const hc = hcRaw * (pr ? 365 / as.days : 1);
+    return { asKwh: as ? Math.max(0, as.kwh - hc) : 0, asMeter: as ? as.kwh : 0, homeGrid: hc, homeSol: hcr ? hcr.sol : null, wpKwh: wp ? wp.kwh : 0, from: as?.from || wp?.from || null, to: as?.to || wp?.to || null, evYear, evHome, evGrid,
       annualized: !!pr, days: pr ? Math.max(as?.days || 0, wp?.days || 0) : 365 };
   }
 
@@ -1829,7 +1836,7 @@ export function createCalc(S) {
     A, IMPORT_START, sumRange, last12, groupSeries, tariffAt, currentTariff, costs, last365Cost, feedValue, pvSavings,
     lastDataDay, firstDataDay, periodOf, periodKeys, currentPeriods, valueAt, periodCost, metrics, flow, ankerSeries, battery,
     pubTariff, pubTariffAt, pubNames, pubList, pubYearCost, pubEff, evHomeYear, dynTariff,
-    amortTimeline, investTotal, amortPayoff, leaseKmIn, evConsumption, evWall100, outTempCompare, hpCurve, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
+    amortTimeline, investTotal, amortPayoff, leaseKmIn, evConsumption, evWall100, outTempCompare, hpCurve, evSolarShare, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
     fuelStats, fuelPrice, icePrice, carCalc, transferOf, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
     paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
     W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,

@@ -197,3 +197,12 @@ Beide Skripte kann man gefahrlos mehrfach ausführen.
 3. Beim Ladevorgang optional „Ladedauer“ eintragen (h:mm oder Minuten, aktive Ladezeit ohne Standzeit danach, z. B. aus der
    Cupra-App „Aktuelle Ladedauer“). **Verbrauch Cupra Tavascan → Abschnitte und Ladeverluste** zeigt je Ladung Ø Leistung,
    Außentemperatur und Unsicherheit sowie die Grafik Ladeverlust gegen Leistung.
+
+# Update v0.73 (Solar je Ladung, Prognose auf den Verbrauchsseiten)
+1. SQL Editor (https://supabase.com/dashboard/project/iweelkcxmqdycmotchxh/sql/new) → New query → Inhalt von
+   `docs/UPDATE_V73.sql` (https://raw.githubusercontent.com/Philip89A/energiebilanz/main/docs/UPDATE_V73.sql) → **Run**.
+   Kontrolle: `solar_kwh | numeric`.
+2. Pull Request mergen, App neu laden (v0.73.0).
+3. Beim Ladevorgang optional „davon Solar kWh“ eintragen (Anker-App, Sitzungsdetails „Erneuerbare Energie“).
+   „Stromkosten → E-Auto zu Hause“ rechnet den Netzanteil dann gemessen. Die Prognose mit Trend steht jetzt unter
+   „Wärmepumpe“ bzw. „Zähler & Verbrauch“; unter „Stromkosten“ bleibt das Ergebnis in Euro mit Link zur Herleitung.
