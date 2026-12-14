@@ -976,3 +976,11 @@
 - Ladeverlust: zu Hause zählt die Außentemperatur der Wärmepumpe am Ladetag (gekennzeichnet „WP“), sonst Open-Meteo.
 - Handy: Grafiken in Rastern (z. B. Wärmepumpe „Strom je Monat/Tag“, Raumklima) erzeugen kein waagrechtes Scrollen mehr.
 - Tests: `tests/v72.test.mjs`, `scripts/v72-check.mjs`.
+
+## v0.72.1 – Folgetarif und Trend-Prognose Wärmepumpe
+- Ein schon eingetragener Folgetarif mit späterem Beginn (z. B. Wärmepumpe ab 07.02.2027) galt sofort als „aktueller“
+  Tarif: Abschlagsprüfung und Prognose mit Trend fielen aus. „Aktuell“ ist jetzt der zum Stichtag gültige Tarif
+  (Abschlagsprüfung: Rechenstand, sonst heute).
+- Trend-Prognose Wärmepumpe: Die Grundlast (Warmwasser, Bereitschaft) zählt nur noch Tage nach dem Gerätetausch. Der
+  Vorjahressommer enthielt Wochen der alten Anlage – die Heizung je Gradtag wirkte dadurch doppelt so hoch wie im Vorjahr.
+- Tests: `tests/v72.test.mjs` (ergänzt).

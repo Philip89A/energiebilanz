@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.72.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.72.0';
+import { hpSum } from './hp.js?v=0.72.1';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.72.1';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -250,7 +250,11 @@ export function createCalc(S) {
   /* Tarife und Kosten */
   // v0.29: Tarife ohne Arbeitspreis (0 ct/kWh, unausgefüllt) zählen nicht
   function tariffAt(group, d) { return S.tariffs.find(t => t.group === group && !tariffEmpty(t) && t.from <= d && (!t.to || d <= t.to)); }
-  function currentTariff(group) { const ts = S.tariffs.filter(t => t.group === group && !tariffEmpty(t)).sort((a, b) => b.from.localeCompare(a.from)); return ts[0]; }
+  // v0.72.1: „aktuell“ = der zum Stichtag (Standard heute) gültige Tarif; ein schon eingetragener Folgetarif mit späterem Beginn zählt erst ab dann
+  function currentTariff(group, at) {
+    const ts = S.tariffs.filter(t => t.group === group && !tariffEmpty(t)).sort((a, b) => b.from.localeCompare(a.from)), d = at || new Date().toISOString().slice(0, 10);
+    return ts.find(t => t.from <= d) || ts[ts.length - 1];
+  }
   function costs(group, from, to) {
     const g = groupSeries(group), per = {}, monthly = {};
     let unpricedKwh = 0, unpricedDays = 0;
@@ -611,7 +615,7 @@ export function createCalc(S) {
     return { ...r, boni: boniOf(r.t) };
   }
   function abschlagCore(g, calToday) {
-    const t = currentTariff(g), s = groupSeries(g); if (!t || !s.last) return null;
+    const s = groupSeries(g); if (!s.last) return null; const t = currentTariff(g, addDays(s.last, -1)); if (!t) return null;
     const start = t.from, end = t.to || addDays(addMonths(start, 12), -1), today = addDays(s.last, -1);
     if (today < start) return null;
     let kwhSo = 0, costSo = 0, dSo = 0;
@@ -670,9 +674,11 @@ export function createCalc(S) {
     // Wärmepumpe: Grundlast aus heizfreien Tagen
     // Grundlast: heizfreie Tage (mindestens 14) der letzten 60 Tage, sonst Juni–August davor (im Winter sind
     // heizfreie Tage selten und meist Übergangstage mit etwas Heizung – das würde die Grundlast überschätzen)
-    const baseFrom = (to, n, minN = 14) => { let k = 0, c = 0; for (let i = 0; i < n; i++) { const d = addDays(to, -i), v = dly[d]; if (v != null && gt(d) === 0) { k += v; c++; } } return c >= minN ? k / c : null; };
+    // v0.72.1: Grundlast nur aus Tagen nach dem Gerätetausch (Ereignis „Gerätetausch“ Wärmepumpe) – die alte Anlage hatte eine andere Grundlast
+    const swWp = (S.events.find(e => e.type === 'geraet' && e.group === 'wp') || {}).d || '';
+    const baseFrom = (to, n, minN = 14) => { let k = 0, c = 0; for (let i = 0; i < n; i++) { const d = addDays(to, -i), v = dly[d]; if (d >= swWp && v != null && gt(d) === 0) { k += v; c++; } } return c >= minN ? k / c : null; };
     const summer = to => { const y = to.slice(5) >= '09-01' ? +to.slice(0, 4) : +to.slice(0, 4) - 1; let k = 0, c = 0;
-      for (let d = `${y}-06-01`; d <= `${y}-08-31` && d <= to; d = addDays(d, 1)) { const v = dly[d]; if (v != null) { k += v; c++; } } return c >= 30 ? k / c : null; };
+      for (let d = `${y}-06-01`; d <= `${y}-08-31` && d <= to; d = addDays(d, 1)) { const v = dly[d]; if (v != null && d >= swWp) { k += v; c++; } } return c >= 30 ? k / c : null; };
     const yr = +today.slice(0, 4), sStart = today.slice(5) >= '09-01' ? `${yr}-09-01` : `${yr - 1}-09-01`;
     const season = (from, to, b) => { let k = 0, t = 0, c = 0; for (let d = from; d <= to; d = addDays(d, 1)) { const v = dly[d], x = gt(d); if (v == null || x == null) continue; k += v - b; t += x; c++; } return { k, t, c }; };
     const bNow = baseFrom(today, 60) ?? summer(today), bPrev = baseFrom(shiftYear(today), 60) ?? summer(shiftYear(today));
