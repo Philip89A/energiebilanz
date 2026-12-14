@@ -966,3 +966,21 @@
 - „Ladeverlust je Ladung“: Akku-Bereich, Ø Leistung, Außentemperatur am Ladetag und Ablese-Unsicherheit (± aus ganzen
   Prozent der Akkuanzeige); Grafik Ladeverlust gegen Ø Leistung, Farbe nach Temperatur; Kennzahl getrennt über/bis 7 kW.
 - Tests: `tests/v71.test.mjs`, `scripts/v71-check.mjs`.
+
+## v0.72 – Außentemperatur der Wärmepumpe, Kennlinie
+- Wärmepumpe → neues Panel „Außentemperatur und Kennlinie“: Tagesmittel der gemessenen Außentemperatur (Stundenwerte der
+  Wärmepumpe) gegen Open-Meteo – Ø Abstand, bei Kälte und Wärme, Gleichlauf, letzte 7 Tage gegen davor mit Hinweis bei einer
+  Änderung über 1,5 K (Fühler oder Wetterstandort prüfen). Gerechnet wird weiter mit Open-Meteo (gleiche Quelle über die Jahre).
+- Kennlinie: Arbeitszahl Heizung und Warmwasser je 2-K-Band der gemessenen Außentemperatur, für den gewählten Zeitraum,
+  mit Stunden, Heizstunden, Strom, Wärme und Zuheizer.
+- Ladeverlust: zu Hause zählt die Außentemperatur der Wärmepumpe am Ladetag (gekennzeichnet „WP“), sonst Open-Meteo.
+- Handy: Grafiken in Rastern (z. B. Wärmepumpe „Strom je Monat/Tag“, Raumklima) erzeugen kein waagrechtes Scrollen mehr.
+- Tests: `tests/v72.test.mjs`, `scripts/v72-check.mjs`.
+
+## v0.72.1 – Folgetarif und Trend-Prognose Wärmepumpe
+- Ein schon eingetragener Folgetarif mit späterem Beginn (z. B. Wärmepumpe ab 07.02.2027) galt sofort als „aktueller“
+  Tarif: Abschlagsprüfung und Prognose mit Trend fielen aus. „Aktuell“ ist jetzt der zum Stichtag gültige Tarif
+  (Abschlagsprüfung: Rechenstand, sonst heute).
+- Trend-Prognose Wärmepumpe: Die Grundlast (Warmwasser, Bereitschaft) zählt nur noch Tage nach dem Gerätetausch. Der
+  Vorjahressommer enthielt Wochen der alten Anlage – die Heizung je Gradtag wirkte dadurch doppelt so hoch wie im Vorjahr.
+- Tests: `tests/v72.test.mjs` (ergänzt).

@@ -13,8 +13,8 @@
 <meta name="apple-mobile-web-app-title" content="Energiebilanz">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Energiebilanz</title>
-<meta name="app-version" content="0.71.0">
-<link rel="stylesheet" href="css/style.css?v=0.71.0">
+<meta name="app-version" content="0.72.1">
+<link rel="stylesheet" href="css/style.css?v=0.72.1">
 <script>
   // Lade- und Laufzeitfehler sichtbar machen, statt eine halb leere Seite zu zeigen
   function ebError(msg) {
@@ -264,6 +264,13 @@
   <div class="panel" style="margin-top:16px" id="wx-wp-panel"><h2>Wärmepumpe wetterbereinigt</h2>
     <p class="note">Je Ableseintervall: Verbrauch gegen Gradtage (VDI 3807, Raumtemperatur und Heizgrenze unter „Daten → Wetter“). Das Modell trennt eine wetterunabhängige Grundlast (Warmwasser, Bereitschaft) von der Heizarbeit je Gradtag, getrennt vor und nach dem Gerätetausch. Der Jahresverbrauch ist auf das Wetter der letzten 365 Tage umgerechnet – so sind alte und neue Wärmepumpe fair vergleichbar. Grafik und Tabelle zeigen die Ableseintervalle im oben gewählten Zeitraum, das Modell rechnet immer mit allen Daten.</p>
     <div id="wx-wp"></div><div class="chart"><canvas id="wx-wp-chart"></canvas></div><div class="tbl-wrap"><table id="wx-wp-tbl"></table></div></div>
+  <div class="panel" style="margin-top:16px" id="ot-panel"><h2>Außentemperatur und Kennlinie</h2>
+    <p class="note">Die Wärmepumpe misst die Außentemperatur am Haus. Gerechnet wird weiter mit Open-Meteo (lange Reihe, gleiche Quelle in allen Jahren für Gradtage und Vorjahresvergleich); hier der Abgleich beider Quellen und die Arbeitszahl je gemessener Außentemperatur aus den Stundenwerten. Kennlinie für den oben gewählten Zeitraum.</p>
+    <div id="ot-flags"></div><div class="grid g4" id="ot-kpis"></div>
+    <div class="grid g2" style="margin-top:12px"><div style="min-width:0"><h2 style="font-size:15px">Tagesmittel: Wärmepumpe und Open-Meteo</h2><div class="chart"><canvas id="ot-chart"></canvas></div></div>
+      <div style="min-width:0"><h2 style="font-size:15px">Arbeitszahl je Außentemperatur</h2><div class="chart"><canvas id="ot-cop"></canvas></div></div></div>
+    <div class="tbl-wrap"><table id="ot-tbl"></table></div><div id="ot-note"></div>
+  </div>
   <div class="panel" style="margin-top:16px" id="rk-panel"><h2>Raumklima</h2>
     <p class="note">Temperatur und relative Luftfeuchte je Raum aus den Govee-Thermometern (Import unter „Daten“). Richtwerte: unter 40 % empfinden viele die Luft als trocken, ab 60 % über längere Zeit steigt an kühlen Wänden das Schimmelrisiko. Nacht = 0–6 Uhr, Tag = 10–18 Uhr. Tage mit weniger als 12 Stunden Messwerten zählen nicht.</p>
     <div id="rk-flags"></div><div class="tbl-wrap"><table id="rk-tbl"></table></div>
@@ -589,8 +596,8 @@
 </div>
 </div>
 
-<script src="vendor/supabase.js?v=0.71.0"></script>
-<script src="vendor/chart.umd.js?v=0.71.0"></script>
-<script type="module" src="js/app.js?v=0.71.0"></script>
+<script src="vendor/supabase.js?v=0.72.1"></script>
+<script src="vendor/chart.umd.js?v=0.72.1"></script>
+<script type="module" src="js/app.js?v=0.72.1"></script>
 </body>
 </html>

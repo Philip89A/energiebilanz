@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.71.0';
-import { parseNum } from './queue.js?v=0.71.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.71.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.71.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.71.0';
-import { explainAll } from './explain.js?v=0.71.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.71.0';
-import { fetchGridPrice } from './gridprice.js?v=0.71.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.71.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.72.1';
+import { parseNum } from './queue.js?v=0.72.1';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.72.1';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.72.1';
+import { parseHpCsv, hpSum } from './hp.js?v=0.72.1';
+import { explainAll } from './explain.js?v=0.72.1';
+import { fetchGridCo2 } from './gridco2.js?v=0.72.1';
+import { fetchGridPrice } from './gridprice.js?v=0.72.1';
+import { DYN_DEFAULTS } from './dyn.js?v=0.72.1';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1790,18 +1790,48 @@ function renderEvCons(){
   $("ec-segs").innerHTML=M.segs.length?`<thead><tr><th class="l">Abschnitt</th><th class="l">Messpunkte</th><th>km</th><th>% Akku</th><th>km je %</th><th>kWh im Akku</th><th>kWh/100 km</th><th>Ø °C</th><th class="l"></th></tr></thead><tbody>${
     [...M.segs].reverse().map(g=>`<tr><td class="l">${dde(g.from)} – ${dde(g.to)}</td><td class="l">${esc(g.src||"")}</td><td>${nf(g.km)}</td><td>${g.pct!=null?nf(g.pct):"–"}</td><td>${g.kmPct!=null?nf(g.kmPct,2):"–"}</td><td>${g.est?"≈ ":""}${nf(g.kwh,1)}</td><td>${g.est?"≈ ":""}${nf(g.c100,1)}</td><td>${g.t!=null?nf(g.t,1):"–"}</td><td class="l">${g.out?"unplausibel, zählt nicht":g.est?"geschätzt":""}</td></tr>`).join("")}</tbody>`:"";
   $("ec-loss").innerHTML=M.losses.length?`<thead><tr><th>Datum</th><th class="l">Ort</th><th>Akku</th><th>geladen</th><th>im Akku</th><th>Ø Leistung</th><th>Außen</th><th>Ladeverlust</th></tr></thead><tbody>${
-    [...M.losses].reverse().map(x=>`<tr><td>${dde(x.d)}</td><td class="l">${esc(x.o||"")}</td><td>${nf(x.sf)} → ${nf(x.st)} %</td><td>${nf(x.kwh,1)} kWh</td><td>${nf(x.bat,1)} kWh</td><td>${x.kw!=null?`${nf(x.kw,1)} kW<br><span class="note">${durTxt(x.du)}</span>`:"–"}</td><td>${x.t!=null?`${nf(x.t,1)} °C`:"–"}</td><td>${pct(x.loss,1)} <span class="note">± ${nf(x.unc*100,1)}</span></td></tr>`).join("")}</tbody>`:"";
+    [...M.losses].reverse().map(x=>`<tr><td>${dde(x.d)}</td><td class="l">${esc(x.o||"")}</td><td>${nf(x.sf)} → ${nf(x.st)} %</td><td>${nf(x.kwh,1)} kWh</td><td>${nf(x.bat,1)} kWh</td><td>${x.kw!=null?`${nf(x.kw,1)} kW<br><span class="note">${durTxt(x.du)}</span>`:"–"}</td><td>${x.t!=null?`${nf(x.t,1)} °C${x.tSrc==="WP"?' <span class="note">WP</span>':""}`:"–"}</td><td>${pct(x.loss,1)} <span class="note">± ${nf(x.unc*100,1)}</span></td></tr>`).join("")}</tbody>`:"";
   // v0.71: Ladeverlust gegen Ø Leistung, Farbe nach Außentemperatur
   const LP=M.losses.filter(x=>x.kw!=null), tc=[["unter 5 °C",x=>x.t!=null&&x.t<5,"--grid"],["5–15 °C",x=>x.t!=null&&x.t>=5&&x.t<15,"--batt"],["ab 15 °C",x=>x.t!=null&&x.t>=15,"--sun"],["ohne Temperatur",x=>x.t==null,"--muted"]];
   chart("ec-loss-chart",{type:"scatter",data:{datasets:tc.map(([l,f,c])=>({label:l,data:LP.filter(f).map(x=>({x:+x.kw.toFixed(2),y:+(x.loss*100).toFixed(1),r:x})),backgroundColor:css(c),borderColor:css(c),pointRadius:5})).filter(d=>d.data.length)},
     options:{plugins:{ebTotals:false,tooltip:{callbacks:{label:c=>{ const x=c.raw.r; return `${dde(x.d)}: ${pct(x.loss,1)} ± ${nf(x.unc*100,1)} bei ${nf(x.kw,1)} kW${x.t!=null?`, ${nf(x.t,1)} °C`:""}`; }}}},
       scales:{x:{type:"linear",min:0,suggestedMax:11.5,title:{display:true,text:"Ø Ladeleistung kW"}},y:{beginAtZero:true,suggestedMax:20,title:{display:true,text:"Ladeverlust %"}}}}});
-  $("ec-loss-note").innerHTML=`<p class="note">Ladeverlust = Wallbox-kWh gegen die Akku-Differenz × Netto-Kapazität. „±“: Die Cupra-App zeigt ganze Prozent, je Akkuwert also ± 0,5 % – bei kleinen Ladungen macht das mehrere Prozentpunkte aus. Ø Leistung aus der Ladedauer (aktive Ladezeit, ohne Standzeit danach)${M.losses.length>LP.length?`; ${nf(M.losses.length-LP.length)} Ladung${M.losses.length-LP.length===1?"":"en"} ohne Ladedauer fehlen in der Grafik`:""}.</p>`;
+  $("ec-loss-note").innerHTML=`<p class="note">Ladeverlust = Wallbox-kWh gegen die Akku-Differenz × Netto-Kapazität. „±“: Die Cupra-App zeigt ganze Prozent, je Akkuwert also ± 0,5 % – bei kleinen Ladungen macht das mehrere Prozentpunkte aus. Außentemperatur: Tagesmittel, zu Hause von der Wärmepumpe („WP“), sonst Open-Meteo. Ø Leistung aus der Ladedauer (aktive Ladezeit, ohne Standzeit danach)${M.losses.length>LP.length?`; ${nf(M.losses.length-LP.length)} Ladung${M.losses.length-LP.length===1?"":"en"} ohne Ladedauer fehlen in der Grafik`:""}.</p>`;
   const cfg=$("ec-cfg");
   cfg.innerHTML=`<label class="f">Netto-Kapazität Akku kWh<input type="number" step="0.1" min="10" id="ec-cap" value="${esc(e.capNet??"")}" placeholder="77"></label>
     <label class="f check"><input type="checkbox" id="ec-use" ${e.useMeasured?"checked":""} ${M.model?"":"disabled"}> Modell aus Messung verwenden (Auto-Vergleich, Amortisation, Wallbox)${M.model?` – ${f1(M.model.kwh100)}/100 km, Ladeverlust ${M.model.loss!=null?`${nf(M.model.loss,1)} %`:`${nf(modLoss)} % (Einstellung)`}`:" – erst wenn das Jahresmittel steht"}</label>`;
   $("ec-cap").addEventListener("change",ev=>{ const v=ev.target.value; if(v==="") delete e.capNet; else if(+v>=10) e.capNet=+v; persist(); refreshCalc(); rerender(); });
   $("ec-use").addEventListener("change",ev=>{ e.useMeasured=ev.target.checked; persist(); refreshCalc(); rerender(); });
+}
+// v0.72: Außentemperatur Wärmepumpe gegen Open-Meteo, Kennlinie Arbeitszahl je gemessener Außentemperatur
+function renderOutTemp(){
+  const PS=periodSel(), O=C.outTempCompare(), K=PS.all?C.hpCurve():C.hpCurve(PS.P.from,PS.P.to), fl=[];
+  const k1=v=>`${v>=0?"+":"−"}${nf(Math.abs(v),1)} K`;
+  if(!O.all) fl.push(flag(S.weather?.length?"Noch keine Tage mit Stundenwerten der Wärmepumpe und Wetterdaten zugleich (Import unter „Daten“).":"Wetterdaten fehlen (Standort unter „Daten → Wetter“).",true));
+  if(O.alert!=null) fl.push(flag(`Der Abstand der letzten 7 Tage (${k1(O.recent.bias)}) weicht um ${k1(O.alert)} vom üblichen (${k1(O.ref.bias)}) ab – Fühler der Wärmepumpe oder Wetterstandort prüfen.`,false));
+  $("ot-flags").innerHTML=fl.join("");
+  const sK=(o,l,sub)=>kpi(o?k1(o.bias):"–",l,o?sub(o):"keine Tage");
+  $("ot-kpis").innerHTML=!O.all?"":
+     sK(O.all,"Wärmepumpe − Open-Meteo, Ø",o=>`${nf(o.n)} Tage (${dde(o.from)} – ${dde(o.to)}) · ${k1(o.min)} bis ${k1(o.max)}${o.r!=null?` · Gleichlauf ${nf(o.r,3)}`:""}`)
+    +sK(O.cold,"bei Kälte (unter 5 °C)",o=>`${nf(o.n)} Tage`)
+    +sK(O.warm,"bei Wärme (ab 15 °C)",o=>`${nf(o.n)} Tage`)
+    +sK(O.recent,"letzte 7 Tage",o=>O.ref?`davor ${k1(O.ref.bias)} (${nf(O.ref.n)} Tage)`:`${nf(o.n)} Tage`);
+  const D=O.days;
+  chart("ot-chart",{type:"bar",data:{labels:D.map(x=>x.d),datasets:[
+    {type:"line",label:"Wärmepumpe",data:D.map(x=>+x.hp.toFixed(1)),borderColor:css("--heat"),backgroundColor:css("--heat"),pointRadius:0,borderWidth:1.8,yAxisID:"y"},
+    {type:"line",label:"Open-Meteo",data:D.map(x=>+x.wx.toFixed(1)),borderColor:css("--grid"),backgroundColor:css("--grid"),pointRadius:0,borderWidth:1.8,yAxisID:"y"},
+    {type:"bar",label:"Abstand",data:D.map(x=>+x.diff.toFixed(1)),backgroundColor:css("--muted"),yAxisID:"y1"}]},
+    options:{plugins:{ebTotals:false,tooltip:{callbacks:{title:c=>dde(c[0].label),label:c=>`${c.dataset.label}: ${c.dataset.label==="Abstand"?k1(c.parsed.y):`${nf(c.parsed.y,1)} °C`}`}}},
+      scales:{x:{ticks:{maxTicksLimit:10,callback:function(v){return dde(this.getLabelForValue(v)).slice(0,6);}}},y:{title:{display:true,text:"°C"}},y1:{position:"right",grid:{drawOnChartArea:false},title:{display:true,text:"Abstand K"}}}}});
+  const lab=b=>`${b.lo<0?"−"+Math.abs(b.lo):b.lo} bis ${b.hi<0?"−"+Math.abs(b.hi):b.hi} °C`;
+  chart("ot-cop",{type:"bar",data:{labels:K.map(lab),datasets:[
+    {type:"bar",label:"Heizung",data:K.map(b=>b.copH==null?null:+b.copH.toFixed(2)),backgroundColor:css("--heat")},
+    {type:"bar",label:"Warmwasser",data:K.map(b=>b.copD==null?null:+b.copD.toFixed(2)),backgroundColor:css("--batt")}]},
+    options:{plugins:{ebTotals:false,tooltip:{callbacks:{label:c=>`${c.dataset.label}: Arbeitszahl ${c.parsed.y==null?"–":nf(c.parsed.y,2)}`}}},scales:{y:{beginAtZero:true,title:{display:true,text:"Arbeitszahl"}}}}});
+  $("ot-tbl").innerHTML=K.length?`<thead><tr><th class="l">Außentemperatur (Wärmepumpe)</th><th>Stunden</th><th>Heizstunden</th><th>Strom Heizung</th><th>Wärme Heizung</th><th>Arbeitszahl Heizung</th><th>Arbeitszahl Warmwasser</th><th>Zuheizer</th></tr></thead><tbody>${
+    K.map(b=>`<tr><td class="l">${lab(b)}</td><td>${nf(b.hours)}</td><td>${nf(b.hH)}</td><td>${kwh(b.elHeat,1)}</td><td>${kwh(b.heatHeat,1)}</td><td>${b.copH!=null?nf(b.copH,2):"–"}</td><td>${b.copD!=null?nf(b.copD,2):"–"}</td><td>${b.aux>0.05?kwh(b.aux,1):"–"}</td></tr>`).join("")}</tbody>`
+    :`<tbody><tr><td class="l" style="color:var(--muted)">Keine Stundenwerte der Wärmepumpe im Zeitraum.</td></tr></tbody>`;
+  $("ot-note").innerHTML=`<p class="note">Arbeitszahl = Wärme ÷ Strom (inklusive Zuheizer) aller Stunden im 2-K-Band, erst ab 0,5 kWh Strom. Abtauphasen stecken in den Stunden, in denen sie anfallen – deshalb fällt die Kennlinie um 0 bis +4 °C oft am stärksten ab. Die Außentemperatur der Wärmepumpe liegt im Mittel ${O.all?k1(O.all.bias):"–"} gegenüber Open-Meteo – die Bänder hier sind also etwas „wärmer“ als die Wetterdaten.</p>`;
 }
 const addDaysV=(d,n)=>iso(new Date(Date.parse(d+"T00:00:00Z")+n*864e5));
 function renderLog(){
@@ -1888,7 +1918,7 @@ function show(id){
 function rerender(first=false){
   try{ renderPeriodBar(); }catch(err){ console.error(err); }
   try{
-    ({ "p-quick":renderQuick, "p-overview":()=>{ renderOverview(); renderOvWeather(); renderOvCo2(); }, "p-fin":renderFinance, "p-pv":()=>{ renderPV(); renderWxPv(); renderStages(); renderPvForecast(); }, "p-batt":()=>renderBattery(first), "p-meter":()=>{ renderMeters(); renderDevices(); renderHouseDay(); renderPowerDay(); renderPrograms(); renderWater(); }, "p-hp":()=>{ renderWpCompare(); renderHp(); renderHpDay(); renderWxWp(); renderClimate(); }, "p-rel":renderRelations, "p-co2":renderCo2, "p-cost":()=>{ renderCosts(); renderEvHome(); }, "p-tarif":renderTarif,
+    ({ "p-quick":renderQuick, "p-overview":()=>{ renderOverview(); renderOvWeather(); renderOvCo2(); }, "p-fin":renderFinance, "p-pv":()=>{ renderPV(); renderWxPv(); renderStages(); renderPvForecast(); }, "p-batt":()=>renderBattery(first), "p-meter":()=>{ renderMeters(); renderDevices(); renderHouseDay(); renderPowerDay(); renderPrograms(); renderWater(); }, "p-hp":()=>{ renderWpCompare(); renderHp(); renderHpDay(); renderWxWp(); renderOutTemp(); renderClimate(); }, "p-rel":renderRelations, "p-co2":renderCo2, "p-cost":()=>{ renderCosts(); renderEvHome(); }, "p-tarif":renderTarif,
        "p-amort":()=>renderAmort(first), "p-dyn":renderDyn, "p-ausbau":renderAusbau, "p-car":()=>renderCar(first), "p-log":()=>{ renderLease(); renderEvCons(); renderLog(); }, "p-data":()=>{ renderData(); renderWxData(); renderHpImport(); renderDevImport(); renderClimImport(); } })[current]();
   }catch(err){ console.error(err); $("main").insertAdjacentHTML("afterbegin",flag("Fehler bei der Berechnung: "+esc(err.message))); }
   afterRender();
