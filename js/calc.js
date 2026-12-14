@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.71.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.71.0';
+import { hpSum } from './hp.js?v=0.72.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.72.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -1026,7 +1026,7 @@ export function createCalc(S) {
     const ch = S.charges.map((x, i) => ({ ...x, i })).filter(x => !x.g && x.d && +x.k > 0).sort((a, b) => a.d.localeCompare(b.d) || ((+a.km || 0) - (+b.km || 0)) || a.i - b.i);
     const has = v => v != null && v !== '' && isFinite(+v);
     const rd = S.carlog.filter(x => x.car === 'tavascan' && has(x.soc) && +x.km > 0).map(x => ({ t: 'r', d: x.d, km: +x.km, soc: +x.soc }));
-    const key = JSON.stringify([cap, lossM, e.kwh100, ch.map(c => [c.d, c.km, c.k, c.sf, c.st, c.du]), rd, (S.weather || []).length]);
+    const key = JSON.stringify([cap, lossM, e.kwh100, ch.map(c => [c.d, c.km, c.k, c.sf, c.st, c.du]), rd, (S.weather || []).length, (S.hp || []).length]);
     if (key === evcKey) return evcVal;
     const socOk = c => has(c.sf) && has(c.st) && +c.st > +c.sf;
     const inBat = c => socOk(c) ? { v: (c.st - c.sf) / 100 * cap, ex: true } : { v: c.k / (1 + lossM / 100), ex: false };
@@ -1097,9 +1097,11 @@ export function createCalc(S) {
     const sum = arr => { const km = arr.reduce((s, x) => s + x.km, 0), kwh = arr.reduce((s, x) => s + x.kwh, 0); return km > 0 ? { km, c100: kwh / km * 100 } : null; };
     const lastD = ok.length ? ok[ok.length - 1].to : null;
     // v0.71: je Ladung Ø Leistung (aus Ladedauer), Außentemperatur am Ladetag, Akku-Bereich und Ablese-Unsicherheit (±0,5 % je Akkuwert)
-    const losses = ch.filter(c => socOk(c)).map(c => { const du = has(c.du) && +c.du > 0 ? +c.du : null, w = WD[c.d];
+    // v0.72: zu Hause gilt die Außentemperatur der Wärmepumpe (Tagesmittel aus Stundenwerten), sonst Open-Meteo
+    const hpT = {}; for (const r of S.hp || []) if (r.grain === 'hour' && r.t_out != null && r.ts) { const d = r.ts.slice(0, 10); (hpT[d] ??= { s: 0, n: 0 }); hpT[d].s += +r.t_out; hpT[d].n++; }
+    const losses = ch.filter(c => socOk(c)).map(c => { const du = has(c.du) && +c.du > 0 ? +c.du : null, hx = c.o === 'zu Hause' && hpT[c.d]?.n >= 12 ? hpT[c.d] : null, w = hx ? { t: hx.s / hx.n } : WD[c.d];
       return { d: c.d, o: c.o, kwh: c.k, bat: (c.st - c.sf) / 100 * cap, loss: 1 - (c.st - c.sf) / 100 * cap / c.k, unc: 0.01 * cap / c.k,
-        sf: +c.sf, st: +c.st, du, kw: du ? c.k / (du / 60) : null, t: w && isFinite(w.t) ? w.t : null }; }).filter(x => x.loss > -0.05 && x.loss < 0.3);
+        sf: +c.sf, st: +c.st, du, kw: du ? c.k / (du / 60) : null, t: w && isFinite(w.t) ? w.t : null, tSrc: hx ? 'WP' : w ? 'Wetter' : null }; }).filter(x => x.loss > -0.05 && x.loss < 0.3);
     const lossGrp = f => { const a = losses.filter(f), k = a.reduce((s, x) => s + x.kwh, 0); return a.length ? { n: a.length, v: a.reduce((s, x) => s + x.loss * x.kwh, 0) / k } : null; };
     const lossHi = lossGrp(x => x.kw != null && x.kw > 7), lossLo = lossGrp(x => x.kw != null && x.kw <= 7);
     const lk = losses.reduce((s, x) => s + x.kwh, 0), lossAvg = losses.length ? losses.reduce((s, x) => s + x.loss * x.kwh, 0) / lk : null;
@@ -1720,6 +1722,29 @@ export function createCalc(S) {
       peak: { h: peak, kwh: a[peak] }, eveningShare: tot > 0 ? sum24(a.slice(17, 22)) / tot : null,
       nightW: md.length ? night(md) : night(days), nightMeasured: md.length > 0, days };
   }
+  // v0.72: Außentemperatur der Wärmepumpe (Tagesmittel aus ≥ 20 Stundenwerten) gegen Open-Meteo; Abstand und Ausreißer der letzten 7 Tage
+  function outTempCompare(from, to) {
+    const by = {}; for (const r of hpRows('hour')) { if (r.t_out == null) continue; const d = r.ts.slice(0, 10); (by[d] ??= { s: 0, n: 0 }); by[d].s += +r.t_out; by[d].n++; }
+    const all = Object.entries(by).filter(([d, x]) => x.n >= 20 && W[d] && isFinite(W[d].t)).map(([d, x]) => ({ d, hp: x.s / x.n, wx: +W[d].t, diff: x.s / x.n - W[d].t })).sort((a, b) => a.d.localeCompare(b.d));
+    const days = all.filter(x => (!from || x.d >= from) && (!to || x.d <= to));
+    const st = a => { if (!a.length) return null; const n = a.length, m = a.reduce((s, x) => s + x.diff, 0) / n, sd = Math.sqrt(a.reduce((s, x) => s + (x.diff - m) ** 2, 0) / n);
+      const mh = a.reduce((s, x) => s + x.hp, 0) / n, mw = a.reduce((s, x) => s + x.wx, 0) / n, cv = a.reduce((s, x) => s + (x.hp - mh) * (x.wx - mw), 0),
+        vh = a.reduce((s, x) => s + (x.hp - mh) ** 2, 0), vw = a.reduce((s, x) => s + (x.wx - mw) ** 2, 0);
+      return { n, bias: m, sd, min: Math.min(...a.map(x => x.diff)), max: Math.max(...a.map(x => x.diff)), r: vh > 0 && vw > 0 ? cv / Math.sqrt(vh * vw) : null, from: a[0].d, to: a[n - 1].d }; };
+    const recent = all.slice(-7), ref = all.slice(-67, -7), sR = st(recent), sF = st(ref);
+    return { days, all: st(days), cold: st(days.filter(x => x.wx < 5)), warm: st(days.filter(x => x.wx >= 15)), recent: sR, ref: sF,
+      alert: sR && sF && sR.n >= 5 && sF.n >= 14 && Math.abs(sR.bias - sF.bias) > 1.5 ? sR.bias - sF.bias : null, last: all.length ? all[all.length - 1].d : null };
+  }
+  // v0.72: Kennlinie – Arbeitszahl je 2-K-Band der gemessenen Außentemperatur (Stundenwerte), Heizung und Warmwasser getrennt
+  function hpCurve(from, to) {
+    const B = {};
+    for (const r of hpRows('hour')) { if (r.t_out == null) continue; const d = r.ts.slice(0, 10); if ((from && d < from) || (to && d > to)) continue;
+      const k = Math.floor(+r.t_out / 2) * 2, b = (B[k] ??= { lo: k, hi: k + 2, rows: [], hH: 0, hD: 0 }); b.rows.push(r);
+      if ((+r.el_heat || 0) + (+r.el_aux_heat || 0) > 0.02) b.hH++; if ((+r.el_dhw || 0) + (+r.el_aux_dhw || 0) > 0.02) b.hD++; }
+    return Object.values(B).sort((a, b) => a.lo - b.lo).map(b => { const s = hpSum(b.rows);
+      return { lo: b.lo, hi: b.hi, hours: b.rows.length, hH: b.hH, hD: b.hD, elHeat: s.elHeat, heatHeat: s.heatHeat, elDhw: s.elDhw, heatDhw: s.heatDhw, aux: s.aux,
+        copH: s.elHeat >= 0.5 ? s.heatHeat / s.elHeat : null, copD: s.elDhw >= 0.5 ? s.heatDhw / s.elDhw : null }; });
+  }
   function hpHourDays() { return [...new Set(hpRows('hour').map(r => r.ts.slice(0, 10)))].sort(); }
   function hpDayProfile(d) {
     const rows = hpRows('hour').filter(r => r.ts.startsWith(d)); if (!rows.length) return null;
@@ -1798,7 +1823,7 @@ export function createCalc(S) {
     A, IMPORT_START, sumRange, last12, groupSeries, tariffAt, currentTariff, costs, last365Cost, feedValue, pvSavings,
     lastDataDay, firstDataDay, periodOf, periodKeys, currentPeriods, valueAt, periodCost, metrics, flow, ankerSeries, battery,
     pubTariff, pubTariffAt, pubNames, pubList, pubYearCost, pubEff, evHomeYear, dynTariff,
-    amortTimeline, investTotal, amortPayoff, leaseKmIn, evConsumption, evWall100, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
+    amortTimeline, investTotal, amortPayoff, leaseKmIn, evConsumption, evWall100, outTempCompare, hpCurve, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
     fuelStats, fuelPrice, icePrice, carCalc, transferOf, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
     paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
     W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
