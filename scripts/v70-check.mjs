@@ -71,7 +71,7 @@ const check = (ok, msg) => { console.log((ok ? 'OK   ' : 'FEHLER ') + msg); if (
 {
   const { p, ctx } = await open('?unfold#log');
   const k = await p.textContent('#ec-kpis');
-  check(/2,80 km\s*je 1 % Akku/.test(k) && /Reichweite 100 %/.test(k) && /280 km/.test(k) && /80 → 10 %: 196 km/.test(k), 'km je % und Reichweite: ' + k.slice(0, 400));
+  check(/2,80 km\s*je 1 % Akku/.test(k) && /Reichweite 100 → 10 %/.test(k) && /280 km/.test(k) && /252 km/.test(k), 'km je % und Reichweite: ' + k.slice(0, 400));
   const sg = await p.textContent('#ec-segs');
   check(/Ladung → Kilometerstand/.test(sg) && /Kilometerstand → Ladung/.test(sg) && /2,81/.test(sg), 'Abschnitte mit Messpunkten: ' + sg.slice(0, 300));
   check(/280 km/.test(await p.textContent('#ec-months')), 'Monat mit Reichweite');
