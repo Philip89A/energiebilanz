@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.73.0';
-import { parseNum } from './queue.js?v=0.73.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.73.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.73.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.73.0';
-import { explainAll } from './explain.js?v=0.73.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.73.0';
-import { fetchGridPrice } from './gridprice.js?v=0.73.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.73.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.74.0';
+import { parseNum } from './queue.js?v=0.74.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.74.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.74.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.74.0';
+import { explainAll } from './explain.js?v=0.74.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.74.0';
+import { fetchGridPrice } from './gridprice.js?v=0.74.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.74.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -1771,7 +1771,8 @@ function renderEvCons(){
     +kpi(f1(M.year100),"Jahresmittel je 100 km",M.year100!=null?`aus ${M.fit?"Monaten und Temperaturkurve":"gemessenen Monaten"}${dev(M.year100)}`:`Modell ${f1(mod)} · ${M.fit?"Monatstemperaturen fehlen":"Kurve oder 12 Monate nötig"}`)
     +(()=>{ const K=M.kmPct, a=K.last30||K.all, w=K.winter, su=K.summer, r=v=>`${nf(Math.round(v))} km`;
       return kpi(a?`${nf(a.v,2)} km`:"–","je 1 % Akku",a?`${K.last30?"letzte 30 Tage":"alle"} · ${nf(Math.round(a.pct))} % über ${nf(Math.round(a.km))} km${w?` · Winter ${nf(w.v,2)}`:""}${su?` · Sommer ${nf(su.v,2)}`:""}`:`Kilometerstand mit Akku % oder Ladungen mit Akkustand, Abschnitte ab ${nf(M.minPct)} %`)
-        +kpi(a?r(a.v*100):"–","Reichweite 100 %",a?`80 → 10 %: ${r(a.v*70)}${w?` · Winter ${r(w.v*100)}`:""}${su?` · Sommer ${r(su.v*100)}`:""}`:"aus km je % Akku"); })()
+        +(()=>{ const t=socTarget(e), rs=socReserve(e), u=t-rs;  // v0.74: Reichweite mit einstellbarem Ladeziel und Reserve
+          return kpi(a?r(a.v*u):"–",`Reichweite ${nf(t)} → ${nf(rs)} %`,a?`100 → 0 %: ${r(a.v*100)}${w?` · Winter ${r(w.v*u)}`:""}${su?` · Sommer ${r(su.v*u)}`:""}`:"aus km je % Akku"); })(); })()
     +kpi(M.lossAvg!=null?pct(M.lossAvg,1):"–","Ladeverlust",`${nf(M.lossN)} Ladung${M.lossN===1?"":"en"} mit Akkustand · Modell ${nf(modLoss)} %${M.lossN&&M.lossN<3?" · ab 3 im Modell nutzbar":""}${M.lossHi?` · über 7 kW ${pct(M.lossHi.v,1)} (${nf(M.lossHi.n)})`:""}${M.lossLo?` · bis 7 kW ${pct(M.lossLo.v,1)} (${nf(M.lossLo.n)})`:""}`);
   // Grafik Temperatur
   const pt=g=>({x:+g.t.toFixed(1),y:+g.c100.toFixed(1),g});
@@ -1803,10 +1804,20 @@ function renderEvCons(){
   $("ec-loss-note").innerHTML=`<p class="note">Ladeverlust = Wallbox-kWh gegen die Akku-Differenz × Netto-Kapazität. „±“: Die Cupra-App zeigt ganze Prozent, je Akkuwert also ± 0,5 % – bei kleinen Ladungen macht das mehrere Prozentpunkte aus. Außentemperatur: Tagesmittel, zu Hause von der Wärmepumpe („WP“), sonst Open-Meteo. Ø Leistung aus der Ladedauer (aktive Ladezeit, ohne Standzeit danach)${M.losses.length>LP.length?`; ${nf(M.losses.length-LP.length)} Ladung${M.losses.length-LP.length===1?"":"en"} ohne Ladedauer fehlen in der Grafik`:""}.</p>`;
   const cfg=$("ec-cfg");
   cfg.innerHTML=`<label class="f">Netto-Kapazität Akku kWh<input type="number" step="0.1" min="10" id="ec-cap" value="${esc(e.capNet??"")}" placeholder="77"></label>
+    <label class="f">Ladeziel %<input type="number" step="1" min="50" max="100" id="ec-tgt" value="${esc(e.socTarget??"")}" placeholder="100"></label>
+    <label class="f">Reserve vor dem Laden %<input type="number" step="1" min="0" max="40" id="ec-res" value="${esc(e.socReserve??"")}" placeholder="10"></label>
     <label class="f check"><input type="checkbox" id="ec-use" ${e.useMeasured?"checked":""} ${M.model?"":"disabled"}> Modell aus Messung verwenden (Auto-Vergleich, Amortisation, Wallbox)${M.model?` – ${f1(M.model.kwh100)}/100 km, Ladeverlust ${M.model.loss!=null?`${nf(M.model.loss,1)} %`:`${nf(modLoss)} % (Einstellung)`}`:" – erst wenn das Jahresmittel steht"}</label>`;
   $("ec-cap").addEventListener("change",ev=>{ const v=ev.target.value; if(v==="") delete e.capNet; else if(+v>=10) e.capNet=+v; persist(); refreshCalc(); rerender(); });
+  const socSet=(k,lo,hi,ok)=>ev=>{ const v=ev.target.value; if(v===""){ delete e[k]; }
+    else { const n=Math.round(+v); if(!(n>=lo&&n<=hi)||!ok(n)){ alert(`Bitte einen Wert zwischen ${lo} und ${hi} % eingeben; das Ladeziel muss über der Reserve liegen.`); ev.target.value=e[k]??""; return; } e[k]=n; }
+    persist(); rerender(); };
+  $("ec-tgt").addEventListener("change",socSet("socTarget",50,100,n=>n>socReserve(e)));
+  $("ec-res").addEventListener("change",socSet("socReserve",0,40,n=>n<socTarget(e)));
   $("ec-use").addEventListener("change",ev=>{ e.useMeasured=ev.target.checked; persist(); refreshCalc(); rerender(); });
 }
+// v0.74: Ladeziel und Reserve für die Reichweite (Standard 100 % → 10 %)
+const socTarget=e=>{ const n=+e?.socTarget; return n>=50&&n<=100?n:100; };
+const socReserve=e=>{ const n=+e?.socReserve; return n>=0&&n<=40&&n<socTarget(e)?n:10; };
 // v0.72: Außentemperatur Wärmepumpe gegen Open-Meteo, Kennlinie Arbeitszahl je gemessener Außentemperatur
 function renderOutTemp(){
   const PS=periodSel(), O=C.outTempCompare(), K=PS.all?C.hpCurve():C.hpCurve(PS.P.from,PS.P.to), fl=[];

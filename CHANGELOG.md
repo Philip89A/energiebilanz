@@ -996,3 +996,11 @@
   „Zähler & Verbrauch“ (Allgemeinstrom), ohne Zählpunkt-Wähler. „Stromkosten“ behält die Euro-Zeilen in der Abschlagstabelle
   mit Link „Herleitung“. (Ältere Prüfskripte mit `#tr-*` setzen lokale Daten voraus und werden nicht mehr gepflegt.)
 - Tests: `tests/v73.test.mjs`, `scripts/v73-check.mjs`.
+
+## v0.74 – Reichweite mit einstellbarem Ladeziel
+- „Verbrauch Cupra Tavascan“: Die Kennzahl „Reichweite 100 %“ mit Unterzeile „80 → 10 %“ wird zu „Reichweite Ladeziel → Reserve“
+  (Standard 100 → 10 %); Unterzeile „100 → 0 %“ sowie Winter und Sommer mit Ladeziel und Reserve.
+- Neue Felder unten im Panel: „Ladeziel %“ (50–100, Standard 100) und „Reserve vor dem Laden %“ (0–40, Standard 10;
+  `cars.ev.socTarget`, `cars.ev.socReserve`). Ungültige Werte werden abgelehnt. Kein SQL.
+- Monatstabelle zeigt weiter „Reichweite 100 %“ (Vergleichbarkeit über die Monate).
+- Tests: `scripts/v74-check.mjs`, `scripts/v70-check.mjs` angepasst.
