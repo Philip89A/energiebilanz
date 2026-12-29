@@ -1004,3 +1004,13 @@
   `cars.ev.socTarget`, `cars.ev.socReserve`). Ungültige Werte werden abgelehnt. Kein SQL.
 - Monatstabelle zeigt weiter „Reichweite 100 %“ (Vergleichbarkeit über die Monate).
 - Tests: `scripts/v74-check.mjs`, `scripts/v70-check.mjs` angepasst.
+
+## v0.75 – E-Auto als eigener Posten im Allgemeinstrom
+- Neu `evDay()`: Laden zu Hause je Tag aus der Anker-Spalte „Ladesäulen-Verbrauch“, ohne Anker-Wert aus dem Ladebuch
+  (zu Hause und Gast; öffentliche Ladungen zählen nicht).
+- Geräte-Panel: Zeile „davon E-Auto (Wallbox zu Hause)“ mit kWh, Anteil und Kosten; „nicht gemessen (Rest)“ ohne E-Auto;
+  eigenes Segment „E-Auto (Wallbox)“ in der Grafik; Abdeckung nennt die Wallbox.
+- „Verbrauch pro Tag/Monat“ (Zähler): Allgemeinstrom gestapelt als „ohne E-Auto“ + „davon E-Auto“.
+- „Monate im Jahresvergleich“ beim Allgemeinstrom: je Jahr „ohne E-Auto“ + „davon E-Auto“ gestapelt.
+- Summen über gestapelten Balken jetzt je Stapel (mehrere Stapel nebeneinander). Kein SQL.
+- Tests: `tests/v75.test.mjs`, `scripts/v75-check.mjs`.

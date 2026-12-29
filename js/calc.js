@@ -8,8 +8,8 @@
 //           abschlaege, invest, fuel, charges, carlog, battery, pv, amort, cars }
 //   stateFromDb(db) wandelt Supabase-Zeilen in diese Form um.
 
-import { hpSum } from './hp.js?v=0.74.0';
-import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.74.0';
+import { hpSum } from './hp.js?v=0.75.0';
+import { dynSim, DYN_DEFAULTS, profileKey, profileFor } from './dyn.js?v=0.75.0';
 // v0.61: Pseudo-Gerät für gemessene Stundenwerte des ganzen Haushalts (Allgemeinstrom ohne Wärmepumpe), z. B. aus Anker-Screenshots
 export const HAUS_ID = '_haus';
 
@@ -1325,6 +1325,11 @@ export function createCalc(S) {
     return by; })();
   const hhDay = (() => { let m = null; return () => { if (m) return m; m = {}; const as = groupSeries('as').daily;
     for (const [d, k] of Object.entries(as)) { const i = A.idx[d]; if (i !== undefined && A.c.use[i] != null) m[d] = k + (+A.c.use[i] || 0); } return m; }; })();
+  // v0.75: E-Auto (Wallbox zu Hause) je Tag – Anker-Spalte „Ladesäulen-Verbrauch“, sonst Summe aus dem Ladebuch (zu Hause + Gast)
+  const evDay = (() => { let m = null; return () => { if (m) return m; m = {};
+    for (const c of S.charges || []) { if (!(isHome(c) || isGuest(c))) continue; const k = +c.k || 0; if (k > 0) m[c.d] = (m[c.d] || 0) + k; }
+    A.dates.forEach((d, i) => { const w = A.c.wb ? A.c.wb[i] : null; if (w != null && w !== '' && isFinite(+w)) { if (+w > 0) m[d] = +w; else delete m[d]; } });
+    return m; }; })();
   const yearBack = d => `${+d.slice(0, 4) - 1}${d.slice(4)}`.replace(/-02-29$/, '-02-28');
   function deviceSum(id, from, to) {
     const rows = DEV[id] || {}; let kwh = 0, n = 0, water = 0, runs = 0, nw = 0, month = false, eur = 0, est = 0;
@@ -1399,8 +1404,13 @@ export function createCalc(S) {
     // v0.45: Summen nur über Tage mit Haushaltswert; gemessene Geräte an genau diesen Tagen
     let devOnHh = 0; for (const dv of S.devices || []) for (const [d, r] of Object.entries(DEV[dv.id] || {})) if (d >= from && d <= to && hh[d] != null) devOnHh += r.kwh || 0;
     const t = currentTariff('as'), ap = t ? t.ap / 100 : 0;
-    return { list, days, hhPerDay, devPerDay, restPerDay: hhPerDay != null ? hhPerDay - devPerDay : null, restShare: hhPerDay ? 1 - devPerDay / hhPerDay : null,
-      hhKwh: hn ? hs : null, hhDays: hn, devKwhOnHh: devOnHh, restKwh: hn ? Math.max(0, hs - devOnHh) : null, coverShare: hs > 0 ? Math.min(1, devOnHh / hs) : null, ap };
+    // v0.75: E-Auto (Wallbox) an den Tagen mit Haushaltswert; Kosten zum Arbeitspreis des Ladetags
+    const ed = evDay(); let evKwh = 0, evEur = 0, evN = 0;
+    for (const [d, k] of Object.entries(ed)) if (d >= from && d <= to && hh[d] != null) { evKwh += k; evN++; const ta = tariffAt('as', d) || t; evEur += k * (ta ? ta.ap / 100 : 0); }
+    const meas = devOnHh + evKwh;
+    return { list, days, hhPerDay, devPerDay, restPerDay: hhPerDay != null ? hhPerDay - devPerDay - (hn ? evKwh / hn : 0) : null, restShare: hhPerDay ? 1 - (devPerDay + (hn ? evKwh / hn : 0)) / hhPerDay : null,
+      hhKwh: hn ? hs : null, hhDays: hn, devKwhOnHh: devOnHh, evKwh, evEur, evN, restKwh: hn ? Math.max(0, hs - meas) : null,
+      coverShare: hs > 0 ? Math.min(1, meas / hs) : null, devShare: hs > 0 ? Math.min(1, devOnHh / hs) : null, evShare: hs > 0 ? Math.min(1, evKwh / hs) : null, ap };
   }
   // Auffällig: letzte 28 Tage mit Werten mindestens 15 % über denselben Tagen des Vorjahres (je mind. 24 Tage)
   function deviceAlerts() {
@@ -1421,8 +1431,10 @@ export function createCalc(S) {
     const hh = hhDay(), hk = {}, dk = {};
     for (const [d, v] of Object.entries(hh)) { if (d < from || d > to) continue; const k = bucketOf(d, g); hk[k] = (hk[k] || 0) + v;
       for (const dv of S.devices || []) { const r = (DEV[dv.id] || {})[d]; if (r) dk[k] = (dk[k] || 0) + (r.kwh || 0); } }
-    const rest = Object.fromEntries(Object.keys(hk).map(k => [k, Math.max(0, hk[k] - (dk[k] || 0))]));
-    return { g, ks, val, rest, hh: hk, temp: Object.fromEntries(Object.entries(temp).map(([k, x]) => [k, x.s / x.n])) };
+    const ed = evDay(), ev = {};
+    for (const [d, k] of Object.entries(ed)) { if (d < from || d > to || hh[d] == null) continue; const b = bucketOf(d, g); ev[b] = (ev[b] || 0) + k; }
+    const rest = Object.fromEntries(Object.keys(hk).map(k => [k, Math.max(0, hk[k] - (dk[k] || 0) - (ev[k] || 0))]));
+    return { g, ks, val, ev, rest, hh: hk, temp: Object.fromEntries(Object.entries(temp).map(([k, x]) => [k, x.s / x.n])) };
   }
   // v0.33: Raumklima je Raum und Tag (Govee). Tage mit weniger als 48 Werten (12 h) zählen nicht. Nacht = 0–6 Uhr,
   // Tag = 10–18 Uhr (Stundenmittel). Anteile „zu trocken“ (< 40 %) und „feucht“ (≥ 60 %) über die Stunden mit Werten.
@@ -1838,7 +1850,7 @@ export function createCalc(S) {
     pubTariff, pubTariffAt, pubNames, pubList, pubYearCost, pubEff, evHomeYear, dynTariff,
     amortTimeline, investTotal, amortPayoff, leaseKmIn, evConsumption, evWall100, outTempCompare, hpCurve, evSolarShare, abschlagAt, abschlagCheck, odoPoints, kmDaily, carCostItems, ledger12, carKpis,
     fuelStats, fuelPrice, icePrice, carCalc, transferOf, finData, finYears, meterReconciliation, feedReconciliation, wpSwap,
-    paymentSuggestions, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
+    paymentSuggestions, evDay, billingPeriods, tariffBase, boniOf, boniInfo, energyBalance, ausbauBase, homeCharging, fuelStatsIn, wallboxFrom, evAbschlagHint,
     W, leaseKm, activeMeters, activeCars, addMonths, powerDays, powerDayProfile, powerDayAverage, houseProfile, houseMeasuredDays, houseDays, houseDayStats, degreeDays, wpWeather, pvWeather, weatherNote, hpRows, hpMonths, hpYear, hpDays, hpDayRows, hpPeriod, hpHourDays, hpDayProfile, hpDayAverage, wpDegreeDay, pvForecast, stageAt, kwpIn, usableIn, stageEffects, waterStats, co2Range, co2Devices, gridProfile, co2Grey, co2Levers, co2Cfg, mixAt, trendModel, trendRest, trendBacktest, trendMonths, bestMethod, deviceWater, deviceSum, programMonths, programSummary, isWash, deviceStats, deviceAlerts, deviceSeries, climateStats, climateSeries, climateProfile, relations, fitLine,
     ausbauCosts: p => ausbauCosts(p ?? S.ausbau, S.invest, S.offers || []),
   };
