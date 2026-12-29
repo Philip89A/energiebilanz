@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.74.0';
-import { parseNum } from './queue.js?v=0.74.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.74.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.74.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.74.0';
-import { explainAll } from './explain.js?v=0.74.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.74.0';
-import { fetchGridPrice } from './gridprice.js?v=0.74.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.74.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.75.0';
+import { parseNum } from './queue.js?v=0.75.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.75.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.75.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.75.0';
+import { explainAll } from './explain.js?v=0.75.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.75.0';
+import { fetchGridPrice } from './gridprice.js?v=0.75.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.75.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -290,14 +290,27 @@ function renderMeterExtras(){
   const {P:MP}=currentPeriods(), mg=gran(MP.from,MP.to);
   const mo={}; groups.forEach(([g])=>{ for(const [d,k] of Object.entries(groupSeries(g).daily)){ if(d<MP.from||d>MP.to) continue; const key=mg==="day"?d:monthKey(d); mo[key]=mo[key]||{}; mo[key][g]=(mo[key][g]||0)+k; } });
   const ks=Object.keys(mo).sort();
+  // v0.75: Allgemeinstrom geteilt in Haus und „davon E-Auto“ (Wallbox je Tag), gestapelt
+  const ed=C.evDay(), evk={}; if(groups.some(([g])=>g==="as")) for(const [d,k] of Object.entries(ed)){ if(d<MP.from||d>MP.to) continue; const key=mg==="day"?d:monthKey(d); if(mo[key]?.as!=null) evk[key]=(evk[key]||0)+k; }
+  const hasEv=Object.keys(evk).length>0;
   $("mt-month-title").textContent = mg==="day" ? "Verbrauch pro Tag" : "Verbrauch pro Monat";
-  chart("mt-month",{type:"bar",data:{labels:ks.map(k=>mg==="day"?dde(k).slice(0,6):monthLabel(k)),datasets:groups.map(([g,l,c])=>({label:l,data:ks.map(k=>mo[k][g]||0),backgroundColor:css(c)}))},
-    options:{plugins:{tooltip:numTip("kWh")},scales:{y:{title:{display:true,text:"kWh"}}}}});
+  const mds=groups.flatMap(([g,l,c])=>g==="as"&&hasEv
+    ? [{label:"Allgemeinstrom ohne E-Auto",data:ks.map(k=>Math.max(0,(mo[k].as||0)-(evk[k]||0))),backgroundColor:css(c),stack:"as"},
+       {label:"davon E-Auto",data:ks.map(k=>evk[k]?Math.min(evk[k],mo[k].as||0):0),backgroundColor:evColor(),stack:"as"}]
+    : [{label:l,data:ks.map(k=>mo[k][g]||0),backgroundColor:css(c),stack:g}]);
+  chart("mt-month",{type:"bar",data:{labels:ks.map(k=>mg==="day"?dde(k).slice(0,6):monthLabel(k)),datasets:mds},
+    options:{plugins:{tooltip:numTip("kWh")},scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:"kWh"}}}}});
   const yg=S.ui.yoyGroup||"wp"; $("mt-yoy-g").value=yg;
   const ser=groupSeries(yg).daily, yy={}; for(const [d,k] of Object.entries(ser)){ const y=d.slice(0,4), m=+d.slice(5,7)-1; yy[y]=yy[y]||Array(12).fill(null); yy[y][m]=(yy[y][m]||0)+k; }
   const pal=["--loss","--grid","--sun","--heat"];
-  chart("mt-yoy",{type:"bar",data:{labels:MON,datasets:Object.keys(yy).sort().map((y,i)=>({label:y,data:yy[y],backgroundColor:css(pal[i%pal.length])}))},
-    options:{plugins:{tooltip:numTip("kWh")},scales:{y:{title:{display:true,text:"kWh"}}}}});
+  // v0.75: beim Allgemeinstrom je Jahr „davon E-Auto“ gestapelt
+  const ey={}; if(yg==="as") for(const [d,k] of Object.entries(C.evDay())){ if(ser[d]==null) continue; const y=d.slice(0,4), m=+d.slice(5,7)-1; ey[y]=ey[y]||Array(12).fill(null); ey[y][m]=(ey[y][m]||0)+k; }
+  const yds=Object.keys(yy).sort().flatMap((y,i)=>{ const c=css(pal[i%pal.length]);
+    if(!ey[y]) return [{label:y,data:yy[y],backgroundColor:c,stack:y}];
+    return [{label:`${y} ohne E-Auto`,data:yy[y].map((v,m)=>v==null?null:Math.max(0,v-(ey[y][m]||0))),backgroundColor:c,stack:y},
+            {label:`${y} davon E-Auto`,data:yy[y].map((v,m)=>v==null||!ey[y][m]?null:Math.min(ey[y][m],v)),backgroundColor:evColor(),stack:y}]; });
+  chart("mt-yoy",{type:"bar",data:{labels:MON,datasets:yds},
+    options:{plugins:{tooltip:numTip("kWh")},scales:{x:{stacked:true},y:{stacked:true,title:{display:true,text:"kWh"}}}}});
 }
 
 /* ---------- Wasser (v0.25) ---------- */
@@ -421,6 +434,8 @@ function renderPowerDay(){
     const s = h.reduce((a, v) => a + v, 0), pk = h.reduce((b, v, i) => (v > h[b] ? i : b), 0), a = av(n);
     return `<tr><td class="l">${esc(n)}</td><td>${nf(s, 2)}</td><td>${s > 0 ? `${hl(pk)} (${nf(h[pk], 2)})` : "–"}</td><td>${nf(h.slice(0, 5).reduce((x, v) => x + v, 0) / 5 * 1000)}</td><td>${a != null ? nf(a, 2) : "–"}</td></tr>`; }).join("")}</tbody>`;
 }
+// v0.75: Farbe E-Auto (Wallbox) – Batterie-Grün mit Netzblau gemischt, unterscheidbar von Geräten und Rest
+const evColor = () => `color-mix(in srgb, ${css("--batt")} 70%, ${css("--grid")})`;
 function renderDevices(){
   const devs = S.devices || [], RS = periodSel(), fl = [];
   if (S.deviceError) fl.push(flag("Tabelle für Geräte fehlt noch in Supabase: bitte <b>docs/UPDATE_V32.sql</b> im SQL Editor ausführen. Bis dahin werden keine Gerätewerte gespeichert.", true));
@@ -439,17 +454,19 @@ function renderDevices(){
       <td>${x.water != null ? nf(x.water) + " l" : "–"}</td><td>${x.runs ? nf(x.runs) : "–"}</td><td>${nf(x.n)}</td></tr>`;
     $("dv-tbl").innerHTML = `<thead><tr><th class="l">Gerät</th><th>kWh</th><th>kWh/Tag</th><th title="kWh des Geräts ÷ Allgemeinstrom im gewählten Zeitraum">Anteil im Zeitraum</th><th>Kosten</th><th>Vorjahr kWh/Tag</th><th>Wasser</th><th>Programme</th><th>Tage</th></tr></thead><tbody>${st.list.map(row).join("")}</tbody>
       ${st.hhKwh != null ? `<tfoot><tr><td class="l"><b>Allgemeinstrom gesamt</b> <span class="note">(Netz + eigener Solarstrom, ohne Wärmepumpe)</span></td><td><b>${kwh(st.hhKwh, 1)}</b></td><td>${nf(st.hhKwh / st.hhDays, 2)}</td><td>100 %</td><td>${eur(st.hhKwh * st.ap)}</td><td colspan="4" class="l note">${nf(st.hhDays)} Tage mit Haushaltswert</td></tr>
-      <tr><td class="l">davon gemessene Geräte</td><td>${kwh(st.devKwhOnHh, 1)}</td><td>${nf(st.devKwhOnHh / st.hhDays, 2)}</td><td>${pct(st.coverShare, 1)}</td><td>${eur(st.devKwhOnHh * st.ap)}</td><td colspan="4"></td></tr>
+      <tr><td class="l">davon gemessene Geräte</td><td>${kwh(st.devKwhOnHh, 1)}</td><td>${nf(st.devKwhOnHh / st.hhDays, 2)}</td><td>${pct(st.devShare, 1)}</td><td>${eur(st.devKwhOnHh * st.ap)}</td><td colspan="4"></td></tr>
+      ${st.evKwh > 0 ? `<tr><td class="l"><span class="dot" style="background:${evColor()}"></span>davon E-Auto (Wallbox zu Hause)</td><td>${kwh(st.evKwh, 1)}</td><td>${nf(st.evKwh / st.hhDays, 2)}</td><td>${pct(st.evShare, 1)}</td><td>${eur(st.evEur)}</td><td colspan="4" class="l note">${nf(st.evN)} Ladetage, Anker-Wallbox bzw. Ladebuch</td></tr>` : ""}
       <tr><td class="l">davon nicht gemessen (Rest)</td><td>${kwh(st.restKwh, 1)}</td><td>${nf(st.restKwh / st.hhDays, 2)}</td><td>${pct(1 - st.coverShare, 1)}</td><td>${eur(st.restKwh * st.ap)}</td><td colspan="4"></td></tr></tfoot>` : ""}`;
     const ser = C.deviceSeries(P.from, P.to), lab = ser.ks.map(k => ser.g === "day" ? dde(k).slice(0, 6) : monthLabel(k)), hasT = Object.keys(ser.temp).length > 0;
     chart("dv-chart", { type: "bar", data: { labels: lab, datasets: [
       ...devs.map((d, i) => ({ label: d.name, data: ser.ks.map(k => ser.val[d.id]?.[k] ?? null), backgroundColor: dvColor(i), stack: "s", yAxisID: "y", order: 1 })).filter(ds => ds.data.some(v => v != null)),
+      ...(Object.keys(ser.ev).length ? [{ label: "E-Auto (Wallbox)", data: ser.ks.map(k => ser.ev[k] ?? null), backgroundColor: evColor(), stack: "s", yAxisID: "y", order: 1 }] : []),
       ...(Object.keys(ser.rest).length ? [{ label: "Rest Allgemeinstrom (nicht gemessen)", data: ser.ks.map(k => ser.rest[k] ?? null), backgroundColor: `color-mix(in srgb, ${css("--grid")} 22%, transparent)`, borderColor: css("--grid"), borderWidth: { top: 1, left: 0, right: 0, bottom: 0 }, stack: "s", yAxisID: "y", order: 1 }] : []),
       ...(hasT ? [{ type: "line", label: "Außentemperatur Ø", data: ser.ks.map(k => ser.temp[k] ?? null), borderColor: css("--muted"), backgroundColor: css("--muted"), borderDash: [4, 3], pointRadius: 0, borderWidth: 1.5, yAxisID: "y1", order: 0 }] : [])] },
       options: { plugins: { tooltip: { callbacks: { label: c => c.dataset.yAxisID === "y1" ? `${c.dataset.label}: ${deg(c.parsed.y)}` : `${c.dataset.label}: ${nf(c.parsed.y, 2)} kWh` } } },
         scales: { x: { stacked: true, ticks: { maxTicksLimit: 14 } }, y: { stacked: true, title: { display: true, text: ser.g === "day" ? "kWh pro Tag" : "kWh pro Monat" } },
           ...(hasT ? { y1: { position: "right", grid: { drawOnChartArea: false }, title: { display: true, text: "°C" } } } : {}) } } });
-    $("dv-note").innerHTML = `${st.coverShare != null ? `<p class="note"><b>${pct(st.coverShare)}</b> des Allgemeinstroms sind durch Messsteckdosen bzw. Monatswerte erfasst, ${kwh(st.restKwh / st.hhDays, 1)} am Tag sind noch offen (Kochen, Licht, Router, Unterhaltung, Laden …). Der helle Block in der Grafik ist dieser Rest; jeder Balken ist so hoch wie der gesamte Allgemeinstrom. Geräte mit Monatswerten sind gleichmäßig verteilt – an einzelnen Tagen schwankt der Rest deshalb.</p>` : ""}<p class="note">Zeitraum ${dde(P.from)} – ${dde(P.to)}. Kosten zum Arbeitspreis des Allgemeinstroms (ohne Abzug für Solarstrom). Vorjahr nur, wenn für mindestens 80 % der Tage Werte vorliegen. Die gestrichelte Linie zeigt die Außentemperatur, hilfreich beim Gefrierschrank im Keller.</p>`;
+    $("dv-note").innerHTML = `${st.coverShare != null ? `<p class="note"><b>${pct(st.coverShare)}</b> des Allgemeinstroms sind durch Messsteckdosen, Monatswerte${st.evKwh > 0 ? ` und die Wallbox (E-Auto ${pct(st.evShare)})` : ""} erfasst, ${kwh(st.restKwh / st.hhDays, 1)} am Tag sind noch offen (Kochen, Licht, Router, Unterhaltung …). Der helle Block in der Grafik ist dieser Rest; jeder Balken ist so hoch wie der gesamte Allgemeinstrom. Geräte mit Monatswerten sind gleichmäßig verteilt – an einzelnen Tagen schwankt der Rest deshalb.</p>` : ""}<p class="note">Zeitraum ${dde(P.from)} – ${dde(P.to)}. Kosten zum Arbeitspreis des Allgemeinstroms (ohne Abzug für Solarstrom). Vorjahr nur, wenn für mindestens 80 % der Tage Werte vorliegen. Die gestrichelte Linie zeigt die Außentemperatur, hilfreich beim Gefrierschrank im Keller.</p>`;
   } else { $("dv-tbl").innerHTML = ""; $("dv-note").innerHTML = ""; chart("dv-chart", { type: "bar", data: { labels: [], datasets: [] } }); }
   // Geräteliste und Monatswerte (Bearbeiten)
   const roomOpt = sel => `<option value="">–</option>${(S.rooms || []).map(r => `<option value="${esc(r.id)}"${r.id === sel ? " selected" : ""}>${esc(r.name)}</option>`).join("")}`;
@@ -944,12 +961,13 @@ const ebTotals = { id: "ebTotals", afterDatasetsDraw(ch) {
   const ctx = ch.ctx, stacked = !!ch.options.scales?.x?.stacked, n = ch.data.labels.length, fmt = v => nf(v, Math.abs(v) >= 10 ? 0 : 1);
   ctx.save(); ctx.font = "600 10px system-ui, sans-serif"; ctx.fillStyle = css("--ink"); ctx.textAlign = "center"; ctx.textBaseline = "bottom";
   const put = (v, x, y) => { if (v == null || !isFinite(v) || Math.abs(v) < 0.05) return; ctx.fillText(fmt(v), x, y - 2); };
-  if (stacked) {
+  if (stacked) {   // v0.75: Summe je Stapel (mehrere Stapel nebeneinander, z. B. Jahre)
     for (let i = 0; i < n; i++) {
-      let sum = 0, top = Infinity, x = null, any = false;
+      const by = new Map();
       for (const m of metas) { const v = ch.data.datasets[m.index].data[i], el = m.data[i]; if (typeof v !== "number" || !el) continue;
-        sum += v; any = true; top = Math.min(top, el.y, el.base); x = el.x; }
-      if (any) put(sum, x, top);
+        const k = ch.data.datasets[m.index].stack ?? "_", o = by.get(k) || { sum: 0, top: Infinity, x: null };
+        o.sum += v; o.top = Math.min(o.top, el.y, el.base); o.x = el.x; by.set(k, o); }
+      for (const o of by.values()) put(o.sum, o.x, o.top);
     }
   } else {
     for (const m of metas) m.data.forEach((el, i) => { const v = ch.data.datasets[m.index].data[i]; if (typeof v === "number") put(v, el.x, Math.min(el.y, el.base)); });
