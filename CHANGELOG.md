@@ -1014,3 +1014,10 @@
 - „Monate im Jahresvergleich“ beim Allgemeinstrom: je Jahr „ohne E-Auto“ + „davon E-Auto“ gestapelt.
 - Summen über gestapelten Balken jetzt je Stapel (mehrere Stapel nebeneinander). Kein SQL.
 - Tests: `tests/v75.test.mjs`, `scripts/v75-check.mjs`.
+
+## v0.76 – Hinweis „vor dem Smart Meter“
+- Bis zum Smart Meter (Smart-Meter-Start, `IMPORT_START`) war die Einspeisung nicht messbar; Anker zählte alles, was die
+  Solarbank abgab, als im Haus genutzt. Kennzahlen „Selbst genutzter Solarstrom“, Eigenverbrauchsquote, Vermiedene
+  Netzkosten, Wert des Speichers, PV-Anteil, Allgemeinstrom gesamt und Gesamtverbrauch zeigen einen Warnhinweis, wenn
+  Zeitraum oder Vergleich davor beginnen; in der Vergleichstabelle sind sie mit * markiert. Kein SQL.
+- Prüfung: `scripts/v76-check.mjs`.

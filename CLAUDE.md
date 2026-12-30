@@ -214,6 +214,7 @@ Stack wie beim Miles-&-More-Tracker: **Supabase** (Postgres + Auth per **E-Mail 
    - ✅ v0.73: `charge_log.solar_kwh` (UPDATE_V73.sql; `sol`, `solk`; `solIn` ≤ kWh). `homeCharging().sol` {kwh, sol, n, estKwh, estN} für Wallbox (zu Hause + Gast); `tariffBase().homeGrid` = gemessen (kWh − Solar) + geschätzt (kWh × (1 − shPV)), `homeSol`; `evSolarShare()` für den Auto-Vergleich. Trend: `renderTrend(g)` schreibt in `trw-*` (p-hp) bzw. `tra-*` (p-meter); `tr-panel`/`tr-g` auf p-cost entfernt, Abschlagstabelle mit Link „Herleitung“. Prüfung: `v73-check`.
    - ✅ v0.74: Reichweite mit Ladeziel: `socTarget(e)` (50–100, Standard 100) und `socReserve(e)` (0–40, Standard 10, < Ziel) in views.js; Felder `ec-tgt`/`ec-res` in `ec-cfg`, gespeichert in `cars.ev.socTarget`/`socReserve`. Kennzahl `Reichweite Z → R %` = kmPct × (Z − R). Prüfung: `v74-check`.
    - ✅ v0.75: `evDay()` (Anker `wb` je Tag, sonst Ladebuch zu Hause + Gast). `deviceStats` liefert `evKwh`, `evEur`, `evN`, `devShare`, `evShare`; `restKwh`/`coverShare` mit E-Auto. `deviceSeries().ev`. views: `evColor()`, `mt-month` gestapelt (stack je Zählpunkt), `mt-yoy` beim Allgemeinstrom je Jahr gestapelt; `ebTotals` summiert je `dataset.stack`. Prüfung: `v75-check`.
+   - ✅ v0.76: `PRE_SM` (use, evq, sav, battVal, pvShare, asTotal, house), `preSmInfo()`/`preSmText()` in views.js; `kpiC` hängt den Hinweis an, `compareTable` markiert mit *. Prüfung: `v76-check`.
 
 ## Mapping seed_state.json → Tabellen
 - `anker` {start, n, c:{ev, imp, n2h, s2h, s2b, bch, bdis, b2h, use, gen, feed, pv1..pv4}} → `anker_daily`
