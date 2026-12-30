@@ -3,15 +3,15 @@
 //  - S/A kommen aus setModel(), Ansicht und UI-Auswahl (S.view, S.ui) je Gerät im localStorage
 //  - private Details in Texten (Anbieter, Daten, Geräteaufbau) durch Werte aus den Daten oder neutral ersetzt
 //  - Bearbeiten (v0.5): Handler der Referenz, jede Änderung wird als einzelner Datensatz nach Supabase geschrieben
-import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.75.0';
-import { parseNum } from './queue.js?v=0.75.0';
-import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.75.0';
-import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.75.0';
-import { parseHpCsv, hpSum } from './hp.js?v=0.75.0';
-import { explainAll } from './explain.js?v=0.75.0';
-import { fetchGridCo2 } from './gridco2.js?v=0.75.0';
-import { fetchGridPrice } from './gridprice.js?v=0.75.0';
-import { DYN_DEFAULTS } from './dyn.js?v=0.75.0';
+import { createCalc, shiftYear, weekKey, monthEnd, carBucket, toDb, tarifRechner, parseBoniNote, ausbauRechner, AUSBAU_DEFAULTS, abschlagEmpty, tariffEmpty, movingAvgN, movingAvg, offerSums, offerShare, offerBookingRows, OFFER_DUES, OFFER_ALLOC } from './calc.js?v=0.76.0';
+import { parseNum } from './queue.js?v=0.76.0';
+import { geocode, fetchDays, fetchForecast } from './weather.js?v=0.76.0';
+import { parseTapoCsv, tapoDeviceName, parseMerossSheets, monthRows, diffDevice, parseClimateCsv, goveeRoomName } from './import.js?v=0.76.0';
+import { parseHpCsv, hpSum } from './hp.js?v=0.76.0';
+import { explainAll } from './explain.js?v=0.76.0';
+import { fetchGridCo2 } from './gridco2.js?v=0.76.0';
+import { fetchGridPrice } from './gridprice.js?v=0.76.0';
+import { DYN_DEFAULTS } from './dyn.js?v=0.76.0';
 const hpSumOne = r => hpSum([r]);
 
 let S = null, A = null, C = null;
@@ -170,16 +170,23 @@ function deltaHtml(a,b,f,dir){
   const absS = f==="pct" ? `${d>=0?"+":"−"}${nf(Math.abs(d)*100,1)} Pp.` : (d>=0?"+":"")+fmtM(d,f).replace(/^-/,"−");
   return {abs:absS, rel: rel==null?"–":`${rel>=0?"+":"−"}${nf(Math.abs(rel)*100,1)} %`, col};
 }
+// v0.76: Vor dem Smart Meter (IMPORT_START) war die Einspeisung nicht messbar – Anker zählte alles, was die Solarbank
+// abgab, als im Haus genutzt. Diese Kennzahlen sind für Zeiträume davor überschätzt.
+const PRE_SM = new Set(["use","evq","sav","battVal","pvShare","asTotal","house"]);
+function preSmInfo(){ const {P,C:Cp}=currentPeriods(), is=IMPORT_START(), p=P.from<is, c=!!Cp&&Cp.from<is; return {is, p, c, any:p||c}; }
+const preSmText = i => `${i.p?"Zeitraum":"Vergleich"} reicht vor den Smart Meter (${dde(i.is)}): Einspeisung nicht gemessen, Eigenverbrauch überschätzt`;
 function kpiC(m,c,key,f,dir,label,sub){
   let s=sub||"";
+  if(PRE_SM.has(key)){ const i=preSmInfo(); if(i.any) s += `${s?"<br>":""}<span class="note" title="Bis zum Smart Meter hat Anker alles, was die Solarbank abgab, als im Haus genutzt gezählt – auch was ungemessen ins Netz floss.">⚠ ${preSmText(i)}</span>`; }
   if(c){ const d=deltaHtml(m[key],c[key],f,dir); if(d.abs!=="–") s += `${s?"<br>":""}<span style="color:${d.col};font-weight:600">${d.rel!=="–"?d.rel:d.abs}</span> ggü. Vergleich (${fmtM(c[key],f)})`; }
   return kpi(fmtM(m[key],f), label, s);
 }
 function compareTable(m,c,P,C){
-  const note = `<p class="note">Autarkie, Einspeisung und volle Speichertage erscheinen nur, wenn mindestens die Hälfte des Zeitraums nach dem Smart-Meter-Start (${dde(IMPORT_START())}) liegt; sonst „–“.</p>`;
+  const is=IMPORT_START(), pre=P.from<is||(!!c&&!!C&&C.from<is);
+  const note = `<p class="note">Autarkie, Einspeisung und volle Speichertage erscheinen nur, wenn mindestens die Hälfte des Zeitraums nach dem Smart-Meter-Start (${dde(is)}) liegt; sonst „–“.${pre?` <b>*</b> Vor dem Smart Meter war die Einspeisung nicht messbar: Anker zählte alles, was die Solarbank abgab, als im Haus genutzt. Mit * markierte Werte sind für die Zeit davor überschätzt.`:""}</p>`;
   return note + `<div class="tbl-wrap"><table><thead><tr><th>Kennzahl</th><th>${esc(P.label)}</th>${c?`<th>${esc(C.label)}</th><th>Differenz</th><th>Veränderung</th>`:""}</tr></thead><tbody>${
     METRIC_ROWS.map(([l,k,f,dir])=>{ if(false) return ""; const d=c?deltaHtml(m[k],c[k],f,dir):null;
-      return `<tr><td>${l}</td><td>${fmtM(m[k],f)}</td>${c?`<td>${fmtM(c[k],f)}</td><td style="color:${d.col}">${d.abs}</td><td style="color:${d.col}">${d.rel}</td>`:""}</tr>`; }).join("")}</tbody></table></div>`;
+      return `<tr><td>${l}${pre&&PRE_SM.has(k)?" *":""}</td><td>${fmtM(m[k],f)}</td>${c?`<td>${fmtM(c[k],f)}</td><td style="color:${d.col}">${d.abs}</td><td style="color:${d.col}">${d.rel}</td>`:""}</tr>`; }).join("")}</tbody></table></div>`;
 }
 /* Zeitreihen mit automatischer Auflösung: Tage bis 62 Tage, sonst Monate */
 function gran(from,to){ return diffDays(from,to)<=62 ? "day" : "month"; }
